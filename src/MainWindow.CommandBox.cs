@@ -220,6 +220,11 @@ public partial class MainWindow
 
         CommandBoxHighlightTimer.Stop();
         CommandBoxHighlightTimer.Start();
+
+        if (IsCompletionWindowVisible)
+        {
+            _completionWindow.Hide();
+        }
     }
 
     private DispatcherTimer CommandBoxHighlightTimer => field ??= new(TimeSpan.FromMicroseconds(60),
