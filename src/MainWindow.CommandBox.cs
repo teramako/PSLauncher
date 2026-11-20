@@ -150,8 +150,11 @@ public partial class MainWindow
     /// </summary>
     private void ClearCommandBox()
     {
-        CommandBox.Document.Blocks.Clear();
-        CommandBox.CaretPosition = CommandBox.Document.ContentEnd;
+        ChangeCommandBoxDocument(richTextBox =>
+        {
+            richTextBox.Document.Blocks.Clear();
+            richTextBox.CaretPosition = richTextBox.Document.ContentEnd;
+        });
     }
 
     /// <summary>
@@ -161,11 +164,43 @@ public partial class MainWindow
     /// <param name="commandLine">The command line to place in the command box.</param>
     private void ReplaceCommandLine(string commandLine)
     {
-        _ = new TextRange(CommandBox.Document.ContentStart, CommandBox.Document.ContentEnd)
+        ChangeCommandBoxDocument(richTextBox =>
         {
-            Text = commandLine
-        };
+            _ = new TextRange(richTextBox.Document.ContentStart, richTextBox.Document.ContentEnd)
+            {
+                Text = commandLine
+            };
+            HighlightCommandBox(richTextBox);
+        });
     }
+
+    /// <summary>
+    /// Changes the command box document while preventing recursive document updates.
+    /// </summary>
+    /// <remarks>The command box document change is enclosed by begin and end change operations.</remarks>
+    /// <param name="action">The action that modifies the command box.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the method is called recursively.</exception>
+    private void ChangeCommandBoxDocument(Action<RichTextBox> action)
+    {
+        if (_isChangingCommandBoxDocument)
+        {
+            throw new InvalidOperationException(
+                $"{nameof(ChangeCommandBoxDocument)} must not be called recursively.");
+        }
+
+        try
+        {
+            _isChangingCommandBoxDocument = true;
+            CommandBox.BeginChange();
+            action(CommandBox);
+        }
+        finally
+        {
+            CommandBox.EndChange();
+            _isChangingCommandBoxDocument = false;
+        }
+    }
+    private bool _isChangingCommandBoxDocument = false;
 
     /// <summary>
     /// <seealso cref="TextChangedEventHandler"/> of <seealso cref="CommandBox"/>
@@ -177,6 +212,9 @@ public partial class MainWindow
     /// <param name="e"></param>
     private void CommandBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        if (_isChangingCommandBoxDocument)
+            return;
+
         CommandBoxHighlightTimer.Stop();
         CommandBoxHighlightTimer.Start();
     }
@@ -194,15 +232,14 @@ public partial class MainWindow
     private async void Highlight_Tick(object? sender, EventArgs e)
     {
         CommandBoxHighlightTimer.Stop();
-        HighlightCommandBox();
+        ChangeCommandBoxDocument(HighlightCommandBox);
     }
 
     /// <summary>
     /// Highlight the PowerShell code in <seealso cref="CommandBox"/>
     /// </summary>
-    private void HighlightCommandBox()
+    private static void HighlightCommandBox(RichTextBox richTextBox)
     {
-        var richTextBox = CommandBox;
         var script = WpfUtils.GetInnerText(richTextBox);
         int offset = 0;
         if (script.StartsWith('!'))
