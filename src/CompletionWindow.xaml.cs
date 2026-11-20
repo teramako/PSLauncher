@@ -90,8 +90,9 @@ public partial class CompletionWindow : Window
         get;
         set
         {
-            CompletionList.ItemsSource = value.CompletionMatches;
             field = value;
+            CompletionList.ItemsSource = value.CompletionMatches;
+            CompletionList.SelectedIndex = Math.Max(value.CurrentMatchIndex, 0);
         }
     }
 
