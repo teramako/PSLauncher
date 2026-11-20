@@ -218,6 +218,8 @@ public partial class MainWindow
         if (_isChangingCommandBoxDocument)
             return;
 
+        History.ResetIndex();
+
         CommandBoxHighlightTimer.Stop();
         CommandBoxHighlightTimer.Start();
 
