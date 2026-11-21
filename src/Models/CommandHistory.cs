@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace PSLauncher.Models;
 
-internal class CommandHistory
+public class CommandHistory
 {
     public record HistoryInfo(int Id, string CommandLine, DateTime Timestamp);
 
@@ -49,4 +49,6 @@ internal class CommandHistory
         _lastId = 0;
         _currentIndex = 0;
     }
+
+    internal IEnumerable<HistoryInfo> GetHistories() => _history.AsReadOnly();
 }

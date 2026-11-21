@@ -18,7 +18,7 @@ public partial class MainWindow
         TextCompositionManager.AddPreviewTextInputHandler(CommandBox, CommandBox_TextCompositionEnded);
     }
 
-    private CommandHistory History => field ??= new();
+    public CommandHistory History => field ??= new();
 
     /// <summary>
     /// IME conversion status for <seealso cref="CommandBox"/>
