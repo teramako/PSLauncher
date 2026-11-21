@@ -44,22 +44,39 @@ public static class PSObjectsMembers
     }
 }
 
+public enum GridColumnAlignment
+{
+    Left,
+    Right,
+    Center,
+}
+
 /// <summary>
 /// Defines the name, header, display order, and enabled and visibility states of a grid column.
 /// </summary>
 /// <remarks>If no header is specified, the column name is used as the header.</remarks>
 public record class GridColumn()
 {
-    public GridColumn(string name, int displayIndex = -1, bool enabled = true, bool visible = true)
-        : this(name, name, displayIndex, enabled, visible)
+    public GridColumn(string name,
+                      int displayIndex = -1,
+                      GridColumnAlignment align = default,
+                      bool enabled = true,
+                      bool visible = true)
+        : this(name, name, displayIndex, align, enabled, visible)
     {
     }
-    public GridColumn(string name, string header, int displayIndex = -1, bool enabled = true, bool visible = true)
+    public GridColumn(string name,
+                      string header,
+                      int displayIndex = -1,
+                      GridColumnAlignment align = default,
+                      bool enabled = true,
+                      bool visible = true)
         : this()
     {
         Name = name;
         Header = header;
         DisplayIndex = displayIndex;
+        Align = align;
         Enabled = enabled;
         Visible = visible;
     }
@@ -70,6 +87,7 @@ public record class GridColumn()
         init;
     }
     public int DisplayIndex { get; init; } = -1;
+    public GridColumnAlignment Align { get; init; } = default;
     public bool Enabled { get; init; } = true;
     public bool Visible { get; init; } = true;
 }
@@ -86,6 +104,7 @@ public record class PSGridColumn(Type Type, GridColumn Column)
     public string Name => Column.Name;
     public string Header => Column.Header;
     public int DisplayIndex => Column.DisplayIndex;
+    public GridColumnAlignment Align => Column.Align;
     public bool Enabled => Column.Enabled;
     public bool Visible => Column.Visible;
 }

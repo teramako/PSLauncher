@@ -87,6 +87,18 @@ public partial class ObjectListView : UserControl, IResultContentControl
                 column.DisplayIndex = gridColumn.DisplayIndex;
 
             column.Visibility = gridColumn.Visible ? Visibility.Visible : Visibility.Collapsed;
+
+            if (column is DataGridTextColumn textColumn)
+            {
+                var style = gridColumn.Align switch
+                {
+                    GridColumnAlignment.Left => TryFindResource("LeftAlignedTextColumnStyle"),
+                    GridColumnAlignment.Right => TryFindResource("RightAlignedTextColumnStyle"),
+                    GridColumnAlignment.Center => TryFindResource("CenterAlignedTextColumnStyle"),
+                    _ => null
+                };
+                textColumn.ElementStyle = style as Style;
+            }
         }
     }
 
