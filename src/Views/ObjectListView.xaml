@@ -64,7 +64,7 @@
                             IsReadOnly="True"/>
         <DataGridTextColumn x:Key="FileSizeColumn" Header="Size" Width="Auto"
                             SortMemberPath="Size"
-                            Binding="{Binding Size, StringFormat='N0'}" TextBlock.TextAlignment="Right"
+                            Binding="{Binding Size, StringFormat='N0'}" ElementStyle="{StaticResource RightAlignedTextColumnStyle}"
                             IsReadOnly="True"/>
         <!-- Context Menu for Object view -->
         <ContextMenu x:Key="ObjectsContextMenu"

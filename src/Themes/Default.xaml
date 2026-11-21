@@ -107,4 +107,8 @@
         </Style.Triggers>
     </Style>
 
+    <!-- DataGrid element styles -->
+    <Style x:Key="RightAlignedTextColumnStyle" TargetType="TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
 </ResourceDictionary>
