@@ -102,16 +102,7 @@ internal static class RunspaceManager
         var myDocumentsDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (!string.IsNullOrEmpty(myDocumentsDir))
         {
-            var modulePath = Path.Join(myDocumentsDir, "PSLauncher", "Modules");
-            if (Directory.Exists(modulePath))
-            {
-                psModulePaths.Add(modulePath);
-                var startupModule = Path.Join(modulePath, "PSLauncher.psm1");
-                if (File.Exists(startupModule))
-                {
-                    initialSessionState.ImportPSModule(startupModule);
-                }
-            }
+            psModulePaths.Add(Path.Join(myDocumentsDir, "PSLauncher", "Modules"));
             psModulePaths.Add(Path.Join(myDocumentsDir, "PowerShell", "Modules"));
         }
         psModulePaths.Add(Path.Join(App.PwshInstallPath, "Modules"));
