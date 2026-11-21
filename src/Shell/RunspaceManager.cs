@@ -113,7 +113,11 @@ internal static class RunspaceManager
             new SessionStateVariableEntry("PSModulePath",
                                           string.Join(Path.PathSeparator, psModulePaths),
                                           "PSModulePath for PSLauncher"));
-        initialSessionState.StartupScripts.Add(Path.Join(myDocumentsDir, "PSLauncher", "profile.ps1"));
+        var profile = Path.Join(myDocumentsDir, "PSLauncher", "profile.ps1");
+        initialSessionState.StartupScripts.Add(profile);
+        initialSessionState.Variables.Add(
+            new SessionStateVariableEntry("PROFILE", profile, "PSLauncher startup script", ScopedItemOptions.Constant));
+
         return initialSessionState;
 
     });
