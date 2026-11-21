@@ -65,10 +65,11 @@ public partial class MainWindow
         {
             case Key.Enter:
                 e.Handled = true;
+                var timestamp = DateTime.UtcNow;
                 string script = GetCommandLineText();
                 if (await ExecuteScript(script))
                 {
-                    History.Add(script, DateTime.UtcNow - TimeSpan.FromMilliseconds(e.Timestamp));
+                    History.Add(script, timestamp);
                     ClearCommandBox();
                 }
                 History.ResetIndex();
