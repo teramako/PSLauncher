@@ -1,6 +1,7 @@
 using System.Management.Automation;
 using System.Management.Automation.Language;
 using System.Collections;
+using PSLauncher.Models;
 
 namespace PSLauncher.PSCompleters;
 

@@ -1,3 +1,4 @@
+using PSLauncher.Models;
 using PSLauncher.PSCompleters;
 using System.Management.Automation;
 

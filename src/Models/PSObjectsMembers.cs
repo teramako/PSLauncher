@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Management.Automation;
 
-namespace PSLauncher;
+namespace PSLauncher.Models;
 
 public static class PSObjectsMembers
 {
