@@ -41,14 +41,66 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface
         throw new NotImplementedException();
     }
 
-    public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName)
+    public override PSCredential? PromptForCredential(string? caption,
+                                                      string? message,
+                                                      string? userName,
+                                                      string? targetName)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] PromptForCredential {{ Caption = {caption}, Message = {message}, UserName = {userName}, TargetName = {targetName} }}");
+#endif
+        return PromptForCredential(caption, message, userName, targetName, PSCredentialTypes.Default, PSCredentialUIOptions.Default);
     }
 
-    public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName, PSCredentialTypes allowedCredentialTypes, PSCredentialUIOptions options)
+    public override PSCredential? PromptForCredential(string? caption,
+                                                      string? message,
+                                                      string? userName,
+                                                      string? targetName,
+                                                      PSCredentialTypes allowedCredentialTypes,
+                                                      PSCredentialUIOptions options)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] PromptForCredential {{ Caption = {caption}, Message = {message}, UserName = {userName}, TargetName = {targetName}, Types = {allowedCredentialTypes}, Options = {options} }}");
+#endif
+
+        const string userNameFieldName = "UserName";
+        const string passwordFieldName = "Password";
+        var userNameField = new FieldDescription(userNameFieldName)
+        {
+            Label = "_UserName",
+            DefaultValue = userName ?? string.Empty,
+            IsMandatory = true,
+        };
+        var passwordField = new FieldDescription(passwordFieldName)
+        {
+            Label = "_Password",
+            IsMandatory = true
+        };
+        passwordField.SetParameterType(typeof(SecureString));
+
+        var response = _window.Dispatcher.Invoke(() =>
+        {
+            var dialog = new PSPromptDialog(caption, message, [userNameField, passwordField]);
+            var dialogResult = dialog.ShowDialog();
+            if (dialogResult is true)
+            {
+                return dialog.GetResult();
+            }
+            return null;
+        }, System.Windows.Threading.DispatcherPriority.Normal);
+
+        if (response is null)
+            return null;
+
+        var resultUserName = response[userNameFieldName]?.BaseObject as string;
+        var resultPassword = response[passwordFieldName]?.BaseObject as SecureString;
+        if (string.IsNullOrEmpty(resultUserName) || resultPassword is null)
+            return null;
+
+        if (!string.IsNullOrEmpty(targetName))
+            resultUserName = $"{targetName}\\{resultUserName}";
+
+        return new(resultUserName, resultPassword);
     }
 
     public override string ReadLine()
