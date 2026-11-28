@@ -38,7 +38,28 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface
 
     public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] PromptForChoice {{ Caption = {caption}, Message = {message}, Default = {defaultChoice}, Choices = [{string.Join(',', choices.Select(c => c.Label))}] }}");
+#endif
+        var response = _window.Dispatcher.Invoke(() =>
+        {
+            var dialog = new PSChoiceDialog(caption, message, choices, defaultChoice);
+            var dialogResult = dialog.ShowDialog();
+            if (dialogResult is true)
+            {
+                var results = dialog.Results;
+                if (results.Count == 1)
+                {
+                    return results[0];
+                }
+            }
+            throw new PromptingException("The prompt was canceled.", null, "PromptForChoiceCanceled", ErrorCategory.OperationStopped);
+        }, System.Windows.Threading.DispatcherPriority.Normal);
+
+#if DEBUG
+        Debug.Print($"Result: {response}");
+#endif
+        return response;
     }
 
     public override PSCredential? PromptForCredential(string? caption,
