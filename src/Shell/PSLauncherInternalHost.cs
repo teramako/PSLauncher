@@ -7,7 +7,7 @@ using System.Security;
 
 namespace PSLauncher.Shell;
 
-internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface
+internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, IHostUISupportsMultipleChoiceSelection
 {
     private readonly MainWindow _window = window;
     public override PSHostRawUserInterface? RawUI => null;
@@ -58,6 +58,37 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface
 
 #if DEBUG
         Debug.Print($"Result: {response}");
+#endif
+        return response;
+    }
+
+    public Collection<int> PromptForChoice(string? caption, string? message, Collection<ChoiceDescription> choices, IEnumerable<int>? defaultChoices)
+    {
+        defaultChoices ??= [];
+#if DEBUG
+        Debug.Print($"[Host] PromptForChoice {{ Caption = {caption}, Message = {message}, Default = [{string.Join(',', defaultChoices)}], Choices = [{string.Join(',', choices.Select(c => c.Label))}] }}");
+#endif
+        var response = _window.Dispatcher.Invoke(() =>
+        {
+            var dialog = new PSChoiceDialog(caption, message, choices, defaultChoices);
+            var dialogResult = dialog.ShowDialog();
+            if (dialogResult is true)
+            {
+                return dialog.Results;
+            }
+
+            throw new PromptingException("The prompt was canceled.", null, "PromptForChoiceCanceled", ErrorCategory.OperationStopped);
+        }, System.Windows.Threading.DispatcherPriority.Normal);
+
+        if (response.Count == 0)
+        {
+#if DEBUG
+            Debug.Print($"Result: [{string.Join(',', defaultChoices)}] (Default)");
+#endif
+            return [.. defaultChoices];
+        }
+#if DEBUG
+        Debug.Print($"Result: [{string.Join(',', response)}]");
 #endif
         return response;
     }
