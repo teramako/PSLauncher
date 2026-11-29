@@ -155,39 +155,86 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
         return new(resultUserName, resultPassword);
     }
 
-    public override string ReadLine()
+    public override string? ReadLine()
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] ReadLine()");
+#endif
+        try
+        {
+            var task = _window.Dispatcher.Invoke(_window.VirtualTerminal.ReadLineAsync,
+                                                 System.Windows.Threading.DispatcherPriority.Normal);
+            return task.GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            throw new PipelineStoppedException("ReadLine was stopped", ex);
+        }
     }
 
-    public override SecureString ReadLineAsSecureString()
+    public override SecureString? ReadLineAsSecureString()
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] ReadLineAsSecureString()");
+#endif
+        try
+        {
+            var task = _window.Dispatcher.Invoke(_window.VirtualTerminal.ReadLineAsSecureString,
+                                                 System.Windows.Threading.DispatcherPriority.Normal);
+            return task.GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            throw new PipelineStoppedException("ReadLineAsSecureString was stopped", ex);
+        }
     }
 
     public override void Write(string value)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] Write {{ Value = {value} }}");
+#endif
+        WriteToVirtualTerminal((ConsoleColor)(-1), (ConsoleColor)(-1), value);
     }
 
     public override void Write(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] Write {{ Value = {value}, [{foregroundColor}, {backgroundColor}] }}");
+#endif
+        WriteToVirtualTerminal(foregroundColor, backgroundColor, value);
+    }
+
+    private void WriteToVirtualTerminal(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value, bool asLine = false)
+    {
+        _window.Dispatcher.Invoke(() =>
+        {
+            _window.VirtualTerminal.Write(foregroundColor, backgroundColor, value, asLine);
+        });
     }
 
     public override void WriteDebugLine(string message)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] WriteDebugLine {{ Message = {message} }}");
+#endif
+        WriteToVirtualTerminal(ConsoleColor.Yellow, (ConsoleColor)(-1), message, true);
     }
 
     public override void WriteErrorLine(string value)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] WriteErrorLine {{ Value = {value} }}");
+#endif
+        WriteToVirtualTerminal(ConsoleColor.Red, (ConsoleColor)(-1), value, true);
     }
 
     public override void WriteLine(string value)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] WriteLine {{ Value = {value} }}");
+#endif
+        WriteToVirtualTerminal((ConsoleColor)(-1), (ConsoleColor)(-1), value, true);
     }
 
     public override void WriteProgress(long sourceId, ProgressRecord record)
@@ -203,11 +250,17 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
 
     public override void WriteVerboseLine(string message)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] WriteVerboseLine {{ Message = {message} }}");
+#endif
+        WriteToVirtualTerminal(ConsoleColor.Yellow, (ConsoleColor)(-1), message, true);
     }
 
     public override void WriteWarningLine(string message)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] WriteWarningLine {{ Message = {message} }}");
+#endif
+        WriteToVirtualTerminal(ConsoleColor.Yellow, (ConsoleColor)(-1), message, true);
     }
 }

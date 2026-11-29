@@ -40,7 +40,7 @@
     </Window.CommandBindings>
 
     <Border Style="{StaticResource WindowBorderStyle}">
-        <Grid RowDefinitions="Auto, Auto, Auto, Auto, Auto">
+        <Grid RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto">
             <Grid Grid.Row="0" ColumnDefinitions="40, *">
                 <Grid Grid.Column="0">
                     <Image Style="{StaticResource PSLauncherImageStyle}"/>
@@ -66,8 +66,9 @@
             </Grid>
 
             <StackPanel x:Name="ProgressBox" Grid.Row="2" Orientation="Vertical"/>
-            <view:ResultViewControl x:Name="ResultContent" Grid.Row="3" Focusable="False"/>
-            <StatusBar Grid.Row="4" Padding="2" Margin="0,10,0,0">
+            <view:VirtualTerminal x:Name="VirtualTerminal" Grid.Row="3" Focusable="False"/>
+            <view:ResultViewControl x:Name="ResultContent" Grid.Row="4" Focusable="False"/>
+            <StatusBar Grid.Row="5" Padding="2" Margin="0,10,0,0">
                 <view:PSExecutionStatusControl x:Name="ExecutionStatus"/>
                 <Separator/>
                 <view:PSStreamStatusControl x:Name="StreamStatusPanel"/>
