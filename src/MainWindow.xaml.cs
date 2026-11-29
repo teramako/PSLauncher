@@ -131,6 +131,7 @@ public partial class MainWindow : Window
             {
                 runner.OnOutput -= OnOutput;
                 UpdateStatus();
+                ClearProgressBox();
             }
             return isSuccess;
         }

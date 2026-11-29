@@ -192,7 +192,13 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
 
     public override void WriteProgress(long sourceId, ProgressRecord record)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] WriteProgress {{ SourceId = {sourceId}, {{ Id = {record.ActivityId}, Ac = {record.Activity}, SD = {record.StatusDescription}, CP = {record.CurrentOperation}, PC = {record.PercentComplete}, SR = {record.SecondsRemaining} }} }}");
+#endif
+        _ = _window.Dispatcher.InvokeAsync(() =>
+        {
+            _window.WriteProgress(sourceId, record);
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     public override void WriteVerboseLine(string message)
