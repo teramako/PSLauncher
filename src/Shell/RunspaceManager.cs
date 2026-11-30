@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.Management.Automation;
 using System.Management.Automation.Runspaces;
@@ -122,9 +123,13 @@ internal static class RunspaceManager
 
     });
 
-    internal static Runspace CreateRunspace(string name)
+    internal static Runspace CreateRunspace(string name, System.Windows.Application? application)
     {
-        var runSpace = RunspaceFactory.CreateRunspace(initialSessionState.Value);
+        Debug.Print($"CreateRunspace {{ Name = {name}, App = {application} }}");
+        //var runSpace = RunspaceFactory.CreateRunspace(initialSessionState.Value);
+        var runSpace = application is App app
+            ? RunspaceFactory.CreateRunspace(new PSLauncherHost(app), initialSessionState.Value)
+            : RunspaceFactory.CreateRunspace(initialSessionState.Value);
         runSpace.Name = name;
         runSpace.Open();
 
@@ -137,8 +142,8 @@ internal static class RunspaceManager
         return runSpace;
     }
 
-    private static readonly Lazy<Runspace> _mainRunspace = new(static () => CreateRunspace("MainRunspace"));
-    private static readonly Lazy<Runspace> _subRunspace = new(static () => CreateRunspace("SubRunspace"));
+    private static readonly Lazy<Runspace> _mainRunspace = new(static () => CreateRunspace("MainRunspace", App.Current));
+    private static readonly Lazy<Runspace> _subRunspace = new(static () => CreateRunspace("SubRunspace", null));
 
     /// <summary>
     /// Main Runspace used for executing command and getting completions

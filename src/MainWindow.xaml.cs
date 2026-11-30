@@ -89,6 +89,8 @@ public partial class MainWindow : Window
         StreamStatusPanel.ClearStreams();
 
         psExectionStopSource = new();
+        VirtualTerminal.Init(psExectionStopSource.Token);
+
         using (psExectionStopSource)
         {
             try
@@ -131,6 +133,8 @@ public partial class MainWindow : Window
             {
                 runner.OnOutput -= OnOutput;
                 UpdateStatus();
+                ClearProgressBox();
+                VirtualTerminal.Clear();
             }
             return isSuccess;
         }
