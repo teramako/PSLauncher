@@ -83,6 +83,10 @@ public partial class MainWindow
         switch (e.Key)
         {
             case Key.Enter:
+                if (Keyboard.Modifiers is ModifierKeys.Shift)
+                {
+                    return;
+                }
                 e.Handled = true;
                 var timestamp = DateTime.UtcNow;
                 string script = GetCommandLineText();
