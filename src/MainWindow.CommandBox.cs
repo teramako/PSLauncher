@@ -16,6 +16,7 @@ public partial class MainWindow
     {
         TextCompositionManager.AddPreviewTextInputStartHandler(CommandBox, CommandBox_TextCompositionStarted);
         TextCompositionManager.AddPreviewTextInputHandler(CommandBox, CommandBox_TextCompositionEnded);
+        DataObject.AddPastingHandler(CommandBox, CommandBox_Paste);
     }
 
     public CommandHistory History => field ??= new();
@@ -44,6 +45,24 @@ public partial class MainWindow
     private void CommandBox_TextCompositionEnded(object sender, TextCompositionEventArgs e)
     {
         ImeComposing = false;
+    }
+
+    /// <summary>
+    /// Pastes Unicode text from the data object into the command box selection.
+    /// </summary>
+    /// <param name="sender">The source of the paste event.</param>
+    /// <param name="e">The data object paste event arguments.</param>
+    /// <see cref="DataObject.AddPastingHandler"/>
+    private static void CommandBox_Paste(object sender, DataObjectPastingEventArgs e)
+    {
+        if (!e.DataObject.GetDataPresent(DataFormats.UnicodeText))
+        {
+            e.CancelCommand();
+            return;
+        }
+        var text = e.DataObject.GetData(DataFormats.UnicodeText) as string ?? string.Empty;
+        e.CancelCommand();
+        ((RichTextBox)sender).Selection.Text = text;
     }
 
     private async void CommandBox_PreviewKeyDown(object sender, KeyEventArgs e)
