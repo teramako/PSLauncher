@@ -20,7 +20,6 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
     private PowerShellRunner(Runspace runspace)
     {
         _shell = PowerShell.Create(runspace);
-        _shell.InvocationStateChanged += OnInvocationStateChanged;
         _semaphore = runspace.GetSemaphore();
         RunspaceManager.RegisterShell(this, _shell);
     }
@@ -32,18 +31,7 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
     /// </summary>
     private readonly SemaphoreSlim _semaphore;
 
-    public bool IsRunning
-    {
-        get;
-        private set
-        {
-            if (field != value)
-            {
-                field = value;
-                PropertyChanged?.Invoke(this, new(nameof(IsRunning)));
-            }
-        }
-    }
+    public bool IsRunning => _shell.InvocationStateInfo.State is PSInvocationState.Running;
 
     public Exception? InvocationErrorReason
     {
@@ -220,23 +208,6 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
     //        }
     //    }
     //}
-
-    private void OnInvocationStateChanged(object? sender, PSInvocationStateChangedEventArgs e)
-    {
-        switch (e.InvocationStateInfo.State)
-        {
-            case PSInvocationState.Running:
-                IsRunning = true;
-                break;
-            case PSInvocationState.Completed:
-                IsRunning = false;
-                break;
-            case PSInvocationState.Failed:
-                InvocationErrorReason = e.InvocationStateInfo.Reason;
-                IsRunning = false;
-                break;
-        }
-    }
 
     private void OnOutputDataAdded(object? sender, DataAddedEventArgs e)
     {

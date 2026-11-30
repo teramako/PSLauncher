@@ -1,3 +1,4 @@
+using PSLauncher.Models;
 using PSLauncher.Shell;
 using System.Management.Automation.Language;
 using System.Windows;
@@ -15,7 +16,10 @@ public partial class MainWindow
     {
         TextCompositionManager.AddPreviewTextInputStartHandler(CommandBox, CommandBox_TextCompositionStarted);
         TextCompositionManager.AddPreviewTextInputHandler(CommandBox, CommandBox_TextCompositionEnded);
+        DataObject.AddPastingHandler(CommandBox, CommandBox_Paste);
     }
+
+    public CommandHistory History => field ??= new();
 
     /// <summary>
     /// IME conversion status for <seealso cref="CommandBox"/>
@@ -43,6 +47,24 @@ public partial class MainWindow
         ImeComposing = false;
     }
 
+    /// <summary>
+    /// Pastes Unicode text from the data object into the command box selection.
+    /// </summary>
+    /// <param name="sender">The source of the paste event.</param>
+    /// <param name="e">The data object paste event arguments.</param>
+    /// <see cref="DataObject.AddPastingHandler"/>
+    private static void CommandBox_Paste(object sender, DataObjectPastingEventArgs e)
+    {
+        if (!e.DataObject.GetDataPresent(DataFormats.UnicodeText))
+        {
+            e.CancelCommand();
+            return;
+        }
+        var text = e.DataObject.GetData(DataFormats.UnicodeText) as string ?? string.Empty;
+        e.CancelCommand();
+        ((RichTextBox)sender).Selection.Text = text;
+    }
+
     private async void CommandBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (ImeComposing)
@@ -61,24 +83,44 @@ public partial class MainWindow
         switch (e.Key)
         {
             case Key.Enter:
+                if (Keyboard.Modifiers is ModifierKeys.Shift)
+                {
+                    return;
+                }
                 e.Handled = true;
-                string script = WpfUtils.GetInnerText(CommandBox);
-                await ExecuteScript(script);
+                var timestamp = DateTime.UtcNow;
+                string script = GetCommandLineText();
+                if (await ExecuteScript(script))
+                {
+                    History.Add(script, timestamp);
+                    ClearCommandBox();
+                }
+                History.ResetIndex();
                 break;
             case Key.Escape:
                 e.Handled = true;
                 Hide();
                 break;
             case Key.C when Keyboard.Modifiers is ModifierKeys.Control:
-                e.Handled = true;
                 if (PowerShellRunner.Main.IsRunning)
                 {
+                    // Ctrl+C always stops a running command,
+                    // even when text is selected.
+                    e.Handled = true;
                     StopExcution(sender, e);
+                }
+                else if (!CommandBox.Selection.IsEmpty)
+                {
+                    // Handle the default Ctrl-C key event for the RichTextBox
+                    // (this will likely copy the selected text)
+                    e.Handled = false;
+                    return;
                 }
                 else
                 {
-                    CommandBox.Document.Blocks.Clear();
-                    CommandBox.CaretPosition = CommandBox.Document.ContentEnd;
+                    e.Handled = true;
+                    ClearCommandBox();
+                    History.ResetIndex();
                 }
                 break;
             case Key.Tab:
@@ -89,8 +131,103 @@ public partial class MainWindow
                 e.Handled = true;
                 StartCompletionAsync(autoAcceptSingleMatch: false);
                 break;
+            case Key.P when Keyboard.Modifiers is ModifierKeys.Control:
+                e.Handled = true;
+                if (History.TryGetPrevious(out var previousHistory))
+                {
+                    ReplaceCommandLine(previousHistory.CommandLine);
+                }
+                else
+                {
+                    ClearCommandBox();
+                    History.ResetIndex();
+                }
+                break;
+            case Key.N when Keyboard.Modifiers is ModifierKeys.Control:
+                e.Handled = true;
+                if (History.TryGetNext(out var nextHistory))
+                {
+                    ReplaceCommandLine(nextHistory.CommandLine);
+                }
+                else
+                {
+                    ClearCommandBox();
+                    History.ResetIndex();
+                }
+                break;
         }
     }
+
+    /// <summary>
+    /// Gets the command-line text from the command box.
+    /// </summary>
+    /// <returns>The command-line text, with a leading exclamation mark replaced by the command prefix.</returns>
+    private string GetCommandLineText()
+    {
+        string commandLine = WpfUtils.GetInnerText(CommandBox);
+        if (commandLine.StartsWith('!'))
+        {
+            commandLine = $@"{CommandPrefix} {commandLine[1..]}";
+        }
+        return commandLine;
+    }
+
+    /// <summary>
+    /// Clears the command box and moves the caret to the end of the document.
+    /// </summary>
+    private void ClearCommandBox()
+    {
+        ChangeCommandBoxDocument(richTextBox =>
+        {
+            richTextBox.Document.Blocks.Clear();
+            richTextBox.CaretPosition = richTextBox.Document.ContentEnd;
+        });
+    }
+
+    /// <summary>
+    /// Replaces the command box text with the specified command line.
+    /// </summary>
+    /// <remarks>Updating the text raises the TextChanged event.</remarks>
+    /// <param name="commandLine">The command line to place in the command box.</param>
+    private void ReplaceCommandLine(string commandLine)
+    {
+        ChangeCommandBoxDocument(richTextBox =>
+        {
+            _ = new TextRange(richTextBox.Document.ContentStart, richTextBox.Document.ContentEnd)
+            {
+                Text = commandLine
+            };
+            HighlightCommandBox(richTextBox);
+        });
+    }
+
+    /// <summary>
+    /// Changes the command box document while preventing recursive document updates.
+    /// </summary>
+    /// <remarks>The command box document change is enclosed by begin and end change operations.</remarks>
+    /// <param name="action">The action that modifies the command box.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the method is called recursively.</exception>
+    private void ChangeCommandBoxDocument(Action<RichTextBox> action)
+    {
+        if (_isChangingCommandBoxDocument)
+        {
+            throw new InvalidOperationException(
+                $"{nameof(ChangeCommandBoxDocument)} must not be called recursively.");
+        }
+
+        try
+        {
+            _isChangingCommandBoxDocument = true;
+            CommandBox.BeginChange();
+            action(CommandBox);
+        }
+        finally
+        {
+            CommandBox.EndChange();
+            _isChangingCommandBoxDocument = false;
+        }
+    }
+    private bool _isChangingCommandBoxDocument = false;
 
     /// <summary>
     /// <seealso cref="TextChangedEventHandler"/> of <seealso cref="CommandBox"/>
@@ -102,12 +239,24 @@ public partial class MainWindow
     /// <param name="e"></param>
     private void CommandBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        CommandBoxHighlightTimer ??= new(TimeSpan.FromMicroseconds(60), DispatcherPriority.Background, Highlight_Tick, CommandBox.Dispatcher);
+        if (_isChangingCommandBoxDocument)
+            return;
+
+        History.ResetIndex();
+
         CommandBoxHighlightTimer.Stop();
         CommandBoxHighlightTimer.Start();
+
+        if (IsCompletionWindowVisible)
+        {
+            _completionWindow.Hide();
+        }
     }
 
-    private DispatcherTimer? CommandBoxHighlightTimer;
+    private DispatcherTimer CommandBoxHighlightTimer => field ??= new(TimeSpan.FromMicroseconds(60),
+                                                                      DispatcherPriority.Background,
+                                                                      Highlight_Tick,
+                                                                      CommandBox.Dispatcher);
 
     /// <summary>
     /// <seealso cref="DispatcherTimer.Tick"/> event handler for <seealso cref="CommandBoxHighlightTimer"/>
@@ -116,16 +265,15 @@ public partial class MainWindow
     /// <param name="e"></param>
     private async void Highlight_Tick(object? sender, EventArgs e)
     {
-        CommandBoxHighlightTimer?.Stop();
-        HighlightCommandBox();
+        CommandBoxHighlightTimer.Stop();
+        ChangeCommandBoxDocument(HighlightCommandBox);
     }
 
     /// <summary>
     /// Highlight the PowerShell code in <seealso cref="CommandBox"/>
     /// </summary>
-    private void HighlightCommandBox()
+    private static void HighlightCommandBox(RichTextBox richTextBox)
     {
-        var richTextBox = CommandBox;
         var script = WpfUtils.GetInnerText(richTextBox);
         int offset = 0;
         if (script.StartsWith('!'))

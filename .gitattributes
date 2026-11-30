@@ -4,3 +4,6 @@
 *.xaml    text eol=lf
 *.csproj  text eol=lf
 *.sln     text eol=crlf
+*.ps1     text eol=lf
+*.psd1    text eol=lf
+*.psm1    text eol=lf

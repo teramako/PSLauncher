@@ -21,7 +21,14 @@
 
     <!-- CommandBox Style -->
     <Style x:Key="CommandBoxStyle" TargetType="RichTextBox" BasedOn="{StaticResource DefaultRichTextBoxStyle}">
-        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="FontFamily" Value="Consolas, HackGen Console NF"/>
+        <Setter Property="InputMethod.PreferredImeState" Value="Off"/>
+        <Style.Resources>
+            <Style TargetType="Paragraph">
+                <Setter Property="Margin" Value="0"/>
+            </Style>
+        </Style.Resources>
     </Style>
 
     <!-- Stop Runspace Button Style -->

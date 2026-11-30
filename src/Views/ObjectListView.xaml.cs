@@ -87,6 +87,18 @@ public partial class ObjectListView : UserControl, IResultContentControl
                 column.DisplayIndex = gridColumn.DisplayIndex;
 
             column.Visibility = gridColumn.Visible ? Visibility.Visible : Visibility.Collapsed;
+
+            if (column is DataGridTextColumn textColumn)
+            {
+                var style = gridColumn.Align switch
+                {
+                    GridColumnAlignment.Left => TryFindResource("LeftAlignedTextColumnStyle"),
+                    GridColumnAlignment.Right => TryFindResource("RightAlignedTextColumnStyle"),
+                    GridColumnAlignment.Center => TryFindResource("CenterAlignedTextColumnStyle"),
+                    _ => null
+                };
+                textColumn.ElementStyle = style as Style;
+            }
         }
     }
 
@@ -338,7 +350,7 @@ public partial class ObjectListView : UserControl, IResultContentControl
             ? ObjectTreeList.Build(items[0], ResultDataKind.Objects)
             : ObjectTreeList.Build(items, ResultDataKind.Objects);
 
-        if (treeList.Count == 0)
+        if (treeList is null)
             return;
 
         var win = new ObjectsViewWindow(treeList);

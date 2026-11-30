@@ -71,26 +71,26 @@ public partial class MainWindow : Window
 
     private CancellationTokenSource? psExectionStopSource;
 
-    private async Task ExecuteScript(string script)
+    private async Task<bool> ExecuteScript(string script)
     {
         var runner = PowerShellRunner.Main;
         if (runner.IsRunning)
-            return;
+            return false;
 
         if (string.IsNullOrWhiteSpace(script))
         {
-            return;
+            return false;
         }
-        if (script.StartsWith('!'))
-        {
-            script = $@"{CommandPrefix} {script[1..]}";
-        }
+
+        bool isSuccess = false;
 
         runner.OnOutput += OnOutput;
 
         StreamStatusPanel.ClearStreams();
 
         psExectionStopSource = new();
+        VirtualTerminal.Init(psExectionStopSource.Token);
+
         using (psExectionStopSource)
         {
             try
@@ -107,18 +107,11 @@ public partial class MainWindow : Window
                 }
 
                 await ShowResult(psResults);
+                isSuccess = true;
             }
             catch (PipelineStoppedException stoppedException)
             {
-                // when canceled by user operation.
-                if (psExectionStopSource.IsCancellationRequested)
-                {
-                    ExecutionStatus.TooltipText = stoppedException.Message;
-                }
-                else
-                {
-                    ShowResult(stoppedException);
-                }
+                ExecutionStatus.TooltipText = stoppedException.Message;
             }
             catch (ParseException parseException)
             {
@@ -132,7 +125,10 @@ public partial class MainWindow : Window
             {
                 runner.OnOutput -= OnOutput;
                 UpdateStatus();
+                ClearProgressBox();
+                VirtualTerminal.Clear();
             }
+            return isSuccess;
         }
 
         void OnOutput(object? sender, PSOutputEventArgs e)

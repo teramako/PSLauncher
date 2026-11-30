@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.Management.Automation;
 using System.Management.Automation.Runspaces;
@@ -102,16 +103,7 @@ internal static class RunspaceManager
         var myDocumentsDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (!string.IsNullOrEmpty(myDocumentsDir))
         {
-            var modulePath = Path.Join(myDocumentsDir, "PSLauncher", "Modules");
-            if (Directory.Exists(modulePath))
-            {
-                psModulePaths.Add(modulePath);
-                var startupModule = Path.Join(modulePath, "PSLauncher.psm1");
-                if (File.Exists(startupModule))
-                {
-                    initialSessionState.ImportPSModule(startupModule);
-                }
-            }
+            psModulePaths.Add(Path.Join(myDocumentsDir, "PSLauncher", "Modules"));
             psModulePaths.Add(Path.Join(myDocumentsDir, "PowerShell", "Modules"));
         }
         psModulePaths.Add(Path.Join(App.PwshInstallPath, "Modules"));
@@ -122,14 +114,22 @@ internal static class RunspaceManager
             new SessionStateVariableEntry("PSModulePath",
                                           string.Join(Path.PathSeparator, psModulePaths),
                                           "PSModulePath for PSLauncher"));
-        initialSessionState.StartupScripts.Add(Path.Join(myDocumentsDir, "PSLauncher", "profile.ps1"));
+        var profile = Path.Join(myDocumentsDir, "PSLauncher", "profile.ps1");
+        initialSessionState.StartupScripts.Add(profile);
+        initialSessionState.Variables.Add(
+            new SessionStateVariableEntry("PROFILE", profile, "PSLauncher startup script", ScopedItemOptions.Constant));
+
         return initialSessionState;
 
     });
 
-    internal static Runspace CreateRunspace(string name)
+    internal static Runspace CreateRunspace(string name, System.Windows.Application? application)
     {
-        var runSpace = RunspaceFactory.CreateRunspace(initialSessionState.Value);
+        Debug.Print($"CreateRunspace {{ Name = {name}, App = {application} }}");
+        //var runSpace = RunspaceFactory.CreateRunspace(initialSessionState.Value);
+        var runSpace = application is App app
+            ? RunspaceFactory.CreateRunspace(new PSLauncherHost(app), initialSessionState.Value)
+            : RunspaceFactory.CreateRunspace(initialSessionState.Value);
         runSpace.Name = name;
         runSpace.Open();
 
@@ -142,8 +142,8 @@ internal static class RunspaceManager
         return runSpace;
     }
 
-    private static readonly Lazy<Runspace> _mainRunspace = new(static () => CreateRunspace("MainRunspace"));
-    private static readonly Lazy<Runspace> _subRunspace = new(static () => CreateRunspace("SubRunspace"));
+    private static readonly Lazy<Runspace> _mainRunspace = new(static () => CreateRunspace("MainRunspace", App.Current));
+    private static readonly Lazy<Runspace> _subRunspace = new(static () => CreateRunspace("SubRunspace", null));
 
     /// <summary>
     /// Main Runspace used for executing command and getting completions

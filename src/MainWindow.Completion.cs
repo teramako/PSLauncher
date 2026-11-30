@@ -92,9 +92,14 @@ public partial class MainWindow
         var completionResult = commandCompletion.CompletionMatches[i];
         var startOffset = commandCompletion.ReplacementIndex;
         var length = commandCompletion.ReplacementLength;
-        var textRange = WpfUtils.GetRange(CommandBox, startOffset, startOffset + length);
-        textRange.Text = completionResult.CompletionText;
-        CommandBox.CaretPosition = textRange.End;
+
+        ChangeCommandBoxDocument(richTextBox =>
+        {
+            var textRange = WpfUtils.GetRange(richTextBox, startOffset, startOffset + length);
+            textRange.Text = completionResult.CompletionText;
+            richTextBox.CaretPosition = textRange.End;
+            HighlightCommandBox(richTextBox);
+        });
     }
 
     /// <summary>
