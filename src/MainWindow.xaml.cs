@@ -111,15 +111,7 @@ public partial class MainWindow : Window
             }
             catch (PipelineStoppedException stoppedException)
             {
-                // when canceled by user operation.
-                if (psExectionStopSource.IsCancellationRequested)
-                {
-                    ExecutionStatus.TooltipText = stoppedException.Message;
-                }
-                else
-                {
-                    ShowResult(stoppedException);
-                }
+                ExecutionStatus.TooltipText = stoppedException.Message;
             }
             catch (ParseException parseException)
             {
