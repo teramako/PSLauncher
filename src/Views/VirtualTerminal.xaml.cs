@@ -1,3 +1,4 @@
+using System.Management.Automation.Host;
 using System.Security;
 using System.Text.RegularExpressions;
 using System.Windows.Controls;
@@ -19,8 +20,8 @@ public partial class VirtualTerminal : UserControl
     public VirtualTerminal()
     {
         InitializeComponent();
-        DefaultForgroundBrush = (SolidColorBrush)Resources["DefaultForegroundColorBrush"];
-        DefaultBackgroundBrush = (SolidColorBrush)Resources["DefaultBackgroundColorBrush"];
+        ColorMap[ConsoleColor.White] = (SolidColorBrush)Resources["DefaultForegroundColorBrush"];
+        ColorMap[ConsoleColor.Black] = (SolidColorBrush)Resources["DefaultBackgroundColorBrush"];
     }
 
     public void Clear()
@@ -37,8 +38,34 @@ public partial class VirtualTerminal : UserControl
         Root.Children.Clear();
     }
 
-    private readonly SolidColorBrush DefaultForgroundBrush;
-    private readonly SolidColorBrush DefaultBackgroundBrush;
+    /// <inheritdoc cref="PSHostUserInterface.SupportsVirtualTerminal"/>
+    public bool SupportsVirtualTerminal => false;
+
+    /// <inheritdoc cref="PSHostRawUserInterface.ForegroundColor"/>
+    public ConsoleColor ForegroundColor { get; set; } = ConsoleColor.White;
+
+    /// <inheritdoc cref="PSHostRawUserInterface.BackgroundColor"/>
+    public ConsoleColor BackgroundColor { get; set; } = ConsoleColor.Black;
+
+    /// <inheritdoc cref="PSHostRawUserInterface.CursorPosition"/>
+    /// <remarks>
+    /// Returns an approximate cursor position.
+    /// PSLauncher does not maintain a real terminal cursor.
+    /// </remarks>
+    public Coordinates CursorPosition
+    {
+        get => _cursorPosition;
+        set => throw new NotSupportedException("PSLauncher doesn't support set_CursorPositon");
+    }
+    private Coordinates _cursorPosition = new(0, 0);
+
+    /// <inheritdoc cref="PSHostRawUserInterface.KeyAvailable"/>
+    public bool KeyAvailable => false;
+
+    /// <inheritdoc cref="PSHostRawUserInterface.WindowTitle"/>
+    public string WindowTitle { get; set; } = "PSLauncher";
+
+    private readonly Dictionary<ConsoleColor, SolidColorBrush> ColorMap = [];
     private TextBlock? LastLine;
     private CancellationToken CancellationToken;
 
@@ -73,6 +100,10 @@ public partial class VirtualTerminal : UserControl
             LastLine = new(new Run(line) { Foreground = foreground, Background = background }) { Background = background };
             Root.Children.Add(LastLine);
         }
+
+        _cursorPosition = LastLine is null
+            ? new(0, Root.Children.Count + 1)
+            : new(LastLine.Text.Length, Root.Children.Count);
     }
 
     public Task<string?> ReadLineAsync()
@@ -168,21 +199,17 @@ public partial class VirtualTerminal : UserControl
 
     private SolidColorBrush ConsoleColorToBrush(ConsoleColor consoleColor, bool forBackground = false)
     {
-        switch (consoleColor)
-        {
-            case < 0:
-                return forBackground ? DefaultBackgroundBrush : DefaultForgroundBrush;
-            case ConsoleColor.Black:
-                return DefaultBackgroundBrush;
-            case ConsoleColor.White:
-                return DefaultForgroundBrush;
-            default:
-                var prop = typeof(Brushes).GetProperty($"{consoleColor}",
-                                                       System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-                var brush = prop?.GetValue(null) as SolidColorBrush;
-                return brush is not null
-                    ? brush
-                    : forBackground ? DefaultBackgroundBrush : DefaultForgroundBrush;
-        }
+        if (consoleColor < 0)
+            consoleColor = forBackground ? ConsoleColor.Black : ConsoleColor.White;
+
+        if (ColorMap.TryGetValue(consoleColor, out var brush))
+            return brush;
+
+        var prop = typeof(Brushes).GetProperty($"{consoleColor}",
+                                               System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        brush = prop?.GetValue(null) as SolidColorBrush;
+        return brush is not null
+            ? (ColorMap[consoleColor] = brush)
+            : ColorMap[forBackground ? ConsoleColor.Black : ConsoleColor.White];
     }
 }

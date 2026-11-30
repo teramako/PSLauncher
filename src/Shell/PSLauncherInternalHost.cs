@@ -10,8 +10,8 @@ namespace PSLauncher.Shell;
 internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, IHostUISupportsMultipleChoiceSelection
 {
     private readonly MainWindow _window = window;
-    public override PSHostRawUserInterface? RawUI => null;
-
+    public override PSHostRawUserInterface? RawUI { get; } = new PSLauncherHostRawUserInterface(window);
+    public override bool SupportsVirtualTerminal => _window.VirtualTerminal.SupportsVirtualTerminal;
     public override Dictionary<string, PSObject?>? Prompt(string caption, string message, Collection<FieldDescription> descriptions)
     {
 #if DEBUG
