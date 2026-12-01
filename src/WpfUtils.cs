@@ -136,33 +136,30 @@ internal static class WpfUtils
 
     #region RichTextBox
     /// <summary>
-    /// Retrieves the text content from the specified <see cref="RichTextBox"/> document.
+    /// Gets the normalized text contained by a rich text box.
     /// </summary>
-    /// <param name="richTextBox">The RichTextBox from which to retrieve the text content. </param>
-    /// <returns>The text content of the RichTextBox.</returns>
+    /// <param name="richTextBox">The rich text box whose text is retrieved.</param>
+    /// <returns>The normalized inner text of the rich text box.</returns>
     public static string GetInnerText(RichTextBox richTextBox)
     {
         var range = new TextRange(richTextBox.Document.ContentStart, richTextBox.Document.ContentEnd);
-        return range.Text.TrimEnd('\r', '\n');
+        return NormalizeString(range.Text);
     }
 
     /// <summary>
-    /// Returns the character position of the current caret relative to the beginning of the "current line" (zero-based).
+    /// Gets the character offset of the caret in the specified rich text box.
     /// </summary>
-    /// <remarks>
-    /// Obtains the start of the current line and calculates the length of the text from that point to the current caret position
-    /// <see cref="System.String.Length"/> (in number of UTF-16 code units).
-    /// Please note that the result may differ from the intuitive “character count”
-    /// due to inline elements, ligatures, surrogate pairs, and other factors within rich text.
-    /// </remarks>
-    /// <returns>The character offset of the caret within the current line (starting at 0)</returns>
+    /// <param name="richTextBox">The rich text box whose caret position is measured.</param>
+    /// <returns>The character offset from the start of the document to the caret, using normalized line breaks.</returns>
     public static int GetCaretIndex(RichTextBox richTextBox)
-
     {
-        var lineStart = richTextBox.CaretPosition.GetLineStartPosition(0);
-        var textRange = new TextRange(lineStart, richTextBox.CaretPosition);
-        var index = textRange.Text.Length;
-        return index;
+        var textRange = new TextRange(richTextBox.Document.ContentStart, richTextBox.CaretPosition);
+        return NormalizeString(textRange.Text).Length;
+    }
+
+    private static string NormalizeString(string value)
+    {
+        return value.Replace("\r\n", "\n");
     }
 
     public static TextRange GetRange(RichTextBox richTextBox, int start, int end)
