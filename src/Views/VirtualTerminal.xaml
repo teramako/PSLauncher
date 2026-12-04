@@ -5,12 +5,40 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:PSLauncher.Views"
              mc:Ignorable="d" 
+             Margin="0,10,0,10"
+             Visibility="Collapsed"
              d:DesignHeight="50" d:DesignWidth="800">
     <UserControl.Resources>
         <Color x:Key="DefaultForegroundColor">White</Color>
         <SolidColorBrush x:Key="DefaultForegroundColorBrush" Color="{StaticResource DefaultForegroundColor}"/>
         <Color x:Key="DefaultBackgroundColor">#282828</Color>
         <SolidColorBrush x:Key="DefaultBackgroundColorBrush" Color="{StaticResource DefaultBackgroundColor}"/>
+        <Style TargetType="Paragraph">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style TargetType="InlineUIContainer">
+            <Setter Property="BaselineAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="{StaticResource DefaultForegroundColorBrush}"/>
+            <Setter Property="Background" Value="{StaticResource DefaultBackgroundColorBrush}"/>
+            <Setter Property="Padding" Value="3"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="Black"/>
+                    <Setter Property="Foreground" Value="{StaticResource DefaultForegroundColorBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="PasswordBox" BasedOn="{StaticResource DefaultPasswordBoxStyle}">
+            <Setter Property="Foreground" Value="{StaticResource DefaultForegroundColorBrush}"/>
+            <Setter Property="Background" Value="{StaticResource DefaultBackgroundColorBrush}"/>
+        </Style>
     </UserControl.Resources>
-    <StackPanel x:Name="Root" Orientation="Vertical" Margin="0,10,0,10" Visibility="Collapsed"/>
+    <FlowDocumentScrollViewer MaxHeight="200">
+        <FlowDocument x:Name="Root" PagePadding="5" FontFamily="Consolas, Segoe UI Emoji"
+                      Background="{StaticResource DefaultBackgroundColorBrush}"
+                      Foreground="{StaticResource DefaultForegroundColorBrush}"/>
+    </FlowDocumentScrollViewer>
 </UserControl>

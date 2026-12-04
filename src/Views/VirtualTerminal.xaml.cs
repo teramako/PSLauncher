@@ -1,6 +1,7 @@
 using System.Management.Automation.Host;
 using System.Security;
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -28,14 +29,16 @@ public partial class VirtualTerminal : UserControl
     {
         LastLine = null;
         CancellationToken = default;
-        Root.Children.Clear();
+        Visibility = Visibility.Collapsed;
+        Root.Blocks.Clear();
     }
 
     public void Init(CancellationToken cancellationToken)
     {
         LastLine = null;
         CancellationToken = cancellationToken;
-        Root.Children.Clear();
+        Root.Blocks.Clear();
+        Visibility = Visibility.Visible;
     }
 
     /// <inheritdoc cref="PSHostUserInterface.SupportsVirtualTerminal"/>
@@ -66,7 +69,7 @@ public partial class VirtualTerminal : UserControl
     public string WindowTitle { get; set; } = "PSLauncher";
 
     private readonly Dictionary<ConsoleColor, SolidColorBrush> ColorMap = [];
-    private TextBlock? LastLine;
+    private Paragraph? LastLine;
     private CancellationToken CancellationToken;
 
     public void Write(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value, bool asLine = false)
@@ -98,12 +101,12 @@ public partial class VirtualTerminal : UserControl
                 break;
             }
             LastLine = new(new Run(line) { Foreground = foreground, Background = background }) { Background = background };
-            Root.Children.Add(LastLine);
+            Root.Blocks.Add(LastLine);
         }
 
         _cursorPosition = LastLine is null
-            ? new(0, Root.Children.Count + 1)
-            : new(LastLine.Text.Length, Root.Children.Count);
+            ? new(0, Root.Blocks.Count + 1)
+            : new(new TextRange(LastLine.ElementStart, LastLine.ElementEnd).Text.Length, Root.Blocks.Count);
     }
 
     public Task<string?> ReadLineAsync()
@@ -111,7 +114,18 @@ public partial class VirtualTerminal : UserControl
         var tcs = new TaskCompletionSource<string?>();
 
         var textBox = new TextBox();
-        Root.Children.Add(textBox);
+        if (LastLine is null)
+        {
+            Root.Blocks.Add(new BlockUIContainer(textBox));
+        }
+        else
+        {
+            var rect = LastLine.ElementEnd.GetCharacterRect(LogicalDirection.Forward);
+            textBox.Width = ActualWidth - rect.Right - Root.PagePadding.Right - Root.PagePadding.Left;
+            LastLine.Inlines.Add(new InlineUIContainer(textBox));
+            LastLine = null;
+        }
+        _cursorPosition = new(0, _cursorPosition.Y + 1);
 
         CancellationTokenRegistration registration = default;
         registration = CancellationToken.Register(() =>
@@ -121,7 +135,7 @@ public partial class VirtualTerminal : UserControl
         });
 
         textBox.PreviewKeyDown += OnPreviewKeyDown;
-        textBox.Focus();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, textBox.Focus);
 
         return tcs.Task;
 
@@ -154,7 +168,16 @@ public partial class VirtualTerminal : UserControl
         var tcs = new TaskCompletionSource<SecureString?>();
 
         var passwordBox = new PasswordBox();
-        Root.Children.Add(passwordBox);
+        if (LastLine is null)
+        {
+            Root.Blocks.Add(new BlockUIContainer(passwordBox));
+        }
+        else
+        {
+            LastLine.Inlines.Add(new InlineUIContainer(passwordBox));
+            LastLine = null;
+        }
+        _cursorPosition = new(0, _cursorPosition.Y + 1);
 
         CancellationTokenRegistration registration = default;
         registration = CancellationToken.Register(() =>
@@ -164,7 +187,7 @@ public partial class VirtualTerminal : UserControl
         });
 
         passwordBox.PreviewKeyDown += OnPreviewKeyDown;
-        passwordBox.Focus();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, passwordBox.Focus);
 
         return tcs.Task;
 
