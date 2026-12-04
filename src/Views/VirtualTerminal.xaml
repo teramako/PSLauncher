@@ -19,11 +19,19 @@
         <Style TargetType="InlineUIContainer">
             <Setter Property="BaselineAlignment" Value="Center"/>
         </Style>
+        <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
+            <Setter Property="Margin" Value="0,0,16,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
+            <Setter Property="Margin" Value="0,0,16,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
         <Style TargetType="TextBox">
             <Setter Property="Foreground" Value="{StaticResource DefaultForegroundColorBrush}"/>
             <Setter Property="Background" Value="{StaticResource DefaultBackgroundColorBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Padding" Value="3"/>
-            <Setter Property="BorderThickness" Value="0"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="Black"/>
@@ -34,10 +42,12 @@
         <Style TargetType="PasswordBox" BasedOn="{StaticResource DefaultPasswordBoxStyle}">
             <Setter Property="Foreground" Value="{StaticResource DefaultForegroundColorBrush}"/>
             <Setter Property="Background" Value="{StaticResource DefaultBackgroundColorBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="3"/>
         </Style>
     </UserControl.Resources>
     <FlowDocumentScrollViewer MaxHeight="200">
-        <FlowDocument x:Name="Root" PagePadding="5" FontFamily="Consolas, Segoe UI Emoji"
+        <FlowDocument x:Name="DocumentRoot" PagePadding="5" FontFamily="Consolas, Segoe UI Emoji"
                       Background="{StaticResource DefaultBackgroundColorBrush}"
                       Foreground="{StaticResource DefaultForegroundColorBrush}"/>
     </FlowDocumentScrollViewer>

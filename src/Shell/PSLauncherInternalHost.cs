@@ -1,4 +1,3 @@
-using PSLauncher.Views;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Management.Automation;
@@ -12,6 +11,20 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
     private readonly MainWindow _window = window;
     public override PSHostRawUserInterface? RawUI { get; } = new PSLauncherHostRawUserInterface(window);
     public override bool SupportsVirtualTerminal => _window.VirtualTerminal.SupportsVirtualTerminal;
+
+    private T GetResponseFromUI<T>(Func<Task<T>> callback)
+    {
+        try
+        {
+            var task = _window.Dispatcher.Invoke(callback, System.Windows.Threading.DispatcherPriority.Normal);
+            return task.GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException canceledException)
+        {
+            throw new PipelineStoppedException("Prompt was canceled", canceledException);
+        }
+    }
+
     public override Dictionary<string, PSObject?>? Prompt(string caption, string message, Collection<FieldDescription> descriptions)
     {
 #if DEBUG
@@ -21,19 +34,7 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
             Debug.Print($"{{ Label = {desc.Label}, Name = {desc.Name}, Type = {desc.ParameterTypeFullName}, Attributes = [{string.Join(',', desc.Attributes.Select(attr => $"{attr}"))}] }}");
         }
 #endif
-
-        var response = _window.Dispatcher.Invoke(() =>
-        {
-            var dialog = new PSPromptDialog(caption, message, descriptions);
-            var dialogResult = dialog.ShowDialog();
-            if (dialogResult is true)
-            {
-                return dialog.GetResult();
-            }
-            return null;
-        }, System.Windows.Threading.DispatcherPriority.Normal);
-
-        return response;
+        return GetResponseFromUI(() => _window.VirtualTerminal.PromptAsync(caption, message, descriptions));
     }
 
     public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice)
@@ -41,25 +42,7 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
 #if DEBUG
         Debug.Print($"[Host] PromptForChoice {{ Caption = {caption}, Message = {message}, Default = {defaultChoice}, Choices = [{string.Join(',', choices.Select(c => c.Label))}] }}");
 #endif
-        var response = _window.Dispatcher.Invoke(() =>
-        {
-            var dialog = new PSChoiceDialog(caption, message, choices, defaultChoice);
-            var dialogResult = dialog.ShowDialog();
-            if (dialogResult is true)
-            {
-                var results = dialog.Results;
-                if (results.Count == 1)
-                {
-                    return results[0];
-                }
-            }
-            throw new PromptingException("The prompt was canceled.", null, "PromptForChoiceCanceled", ErrorCategory.OperationStopped);
-        }, System.Windows.Threading.DispatcherPriority.Normal);
-
-#if DEBUG
-        Debug.Print($"Result: {response}");
-#endif
-        return response;
+        return GetResponseFromUI(() => _window.VirtualTerminal.PromptForChoiceAsync(caption, message, choices, defaultChoice));
     }
 
     public Collection<int> PromptForChoice(string? caption, string? message, Collection<ChoiceDescription> choices, IEnumerable<int>? defaultChoices)
@@ -68,29 +51,7 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
 #if DEBUG
         Debug.Print($"[Host] PromptForChoice {{ Caption = {caption}, Message = {message}, Default = [{string.Join(',', defaultChoices)}], Choices = [{string.Join(',', choices.Select(c => c.Label))}] }}");
 #endif
-        var response = _window.Dispatcher.Invoke(() =>
-        {
-            var dialog = new PSChoiceDialog(caption, message, choices, defaultChoices);
-            var dialogResult = dialog.ShowDialog();
-            if (dialogResult is true)
-            {
-                return dialog.Results;
-            }
-
-            throw new PromptingException("The prompt was canceled.", null, "PromptForChoiceCanceled", ErrorCategory.OperationStopped);
-        }, System.Windows.Threading.DispatcherPriority.Normal);
-
-        if (response.Count == 0)
-        {
-#if DEBUG
-            Debug.Print($"Result: [{string.Join(',', defaultChoices)}] (Default)");
-#endif
-            return [.. defaultChoices];
-        }
-#if DEBUG
-        Debug.Print($"Result: [{string.Join(',', response)}]");
-#endif
-        return response;
+        return GetResponseFromUI(() => _window.VirtualTerminal.PromptForChoiceAsync(caption, message, choices, defaultChoices));
     }
 
     public override PSCredential? PromptForCredential(string? caption,
@@ -130,17 +91,7 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
         };
         passwordField.SetParameterType(typeof(SecureString));
 
-        var response = _window.Dispatcher.Invoke(() =>
-        {
-            var dialog = new PSPromptDialog(caption, message, [userNameField, passwordField]);
-            var dialogResult = dialog.ShowDialog();
-            if (dialogResult is true)
-            {
-                return dialog.GetResult();
-            }
-            return null;
-        }, System.Windows.Threading.DispatcherPriority.Normal);
-
+        var response = GetResponseFromUI(() => _window.VirtualTerminal.PromptAsync(caption, message, [userNameField, passwordField]));
         if (response is null)
             return null;
 
@@ -160,16 +111,7 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
 #if DEBUG
         Debug.Print($"[Host] ReadLine()");
 #endif
-        try
-        {
-            var task = _window.Dispatcher.Invoke(_window.VirtualTerminal.ReadLineAsync,
-                                                 System.Windows.Threading.DispatcherPriority.Normal);
-            return task.GetAwaiter().GetResult();
-        }
-        catch (Exception ex)
-        {
-            throw new PipelineStoppedException("ReadLine was stopped", ex);
-        }
+        return GetResponseFromUI(_window.VirtualTerminal.ReadLineAsync);
     }
 
     public override SecureString? ReadLineAsSecureString()
@@ -177,16 +119,7 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
 #if DEBUG
         Debug.Print($"[Host] ReadLineAsSecureString()");
 #endif
-        try
-        {
-            var task = _window.Dispatcher.Invoke(_window.VirtualTerminal.ReadLineAsSecureString,
-                                                 System.Windows.Threading.DispatcherPriority.Normal);
-            return task.GetAwaiter().GetResult();
-        }
-        catch (Exception ex)
-        {
-            throw new PipelineStoppedException("ReadLineAsSecureString was stopped", ex);
-        }
+        return GetResponseFromUI(_window.VirtualTerminal.ReadLineAsSecureStringAsync);
     }
 
     public override void Write(string value)
