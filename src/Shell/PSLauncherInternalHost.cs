@@ -150,7 +150,10 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
     {
         _window.Dispatcher.Invoke(() =>
         {
-            _window.VirtualTerminal.Write(foregroundColor, backgroundColor, value, asLine);
+            _window.VirtualTerminal.Write(foregroundColor,
+                                          backgroundColor,
+                                          GetOutputString(value, SupportsVirtualTerminal),
+                                          asLine);
         });
     }
 
