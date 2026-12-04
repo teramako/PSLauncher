@@ -126,7 +126,8 @@ public partial class MainWindow : Window
                 runner.OnOutput -= OnOutput;
                 UpdateStatus();
                 ClearProgressBox();
-                VirtualTerminal.Clear();
+                // Keep interactive output visible until the next command starts.
+                // VirtualTerminal.Clear();
             }
             return isSuccess;
         }
