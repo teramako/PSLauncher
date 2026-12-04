@@ -138,6 +138,14 @@ internal class PSLauncherInternalHost(MainWindow window) : PSHostUserInterface, 
         WriteToVirtualTerminal(foregroundColor, backgroundColor, value);
     }
 
+    public override void WriteLine(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value)
+    {
+#if DEBUG
+        Debug.Print($"[Host] WriteLine {{ Value = {value}, [{foregroundColor}, {backgroundColor}] }}");
+#endif
+        WriteToVirtualTerminal(foregroundColor, backgroundColor, value, true);
+    }
+
     private void WriteToVirtualTerminal(ConsoleColor foregroundColor, ConsoleColor backgroundColor, string value, bool asLine = false)
     {
         _window.Dispatcher.Invoke(() =>
