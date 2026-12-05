@@ -136,6 +136,25 @@ public partial class CompletionWindow : Window
     }
 
     /// <summary>
+    /// Select the first item in the completion list
+    /// </summary>
+    public void SelectFirstItem()
+    {
+        CompletionList.SelectedIndex = 0;
+        ScrollIntoView(0);
+    }
+
+    /// <summary>
+    /// Select the last item in the completion list
+    /// </summary>
+    public void SelectLastItem()
+    {
+        var index = CurrentCommandCompletion.CompletionMatches.Count - 1;
+        CompletionList.SelectedIndex = index;
+        ScrollIntoView(index);
+    }
+
+    /// <summary>
     /// ScrollViewer in the <seealso cref="CompletionList"/>.
     /// </summary>
     private ScrollViewer? _completionScrollViewer;
@@ -275,6 +294,12 @@ public partial class CompletionWindow : Window
             case Key.Up:
             case Key.P when Keyboard.Modifiers is ModifierKeys.Control:
                 SelectPrevious();
+                return true;
+            case Key.Home:
+                SelectFirstItem();
+                return true;
+            case Key.End:
+                SelectLastItem();
                 return true;
             case Key.PageDown:
             case Key.F when Keyboard.Modifiers is ModifierKeys.Control:
