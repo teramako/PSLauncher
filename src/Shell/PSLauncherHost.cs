@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Management.Automation.Host;
 
@@ -13,38 +14,47 @@ internal class PSLauncherHost : PSHost
     private readonly MainWindow _win;
     public override string Name { get; } = "PSLauncher Host";
 
-    public override Version Version { get; } = new Version(0, 0, 1);
+    public override Version Version { get; } = new Version(1, 0, 0);
 
     public override Guid InstanceId { get; } = Guid.NewGuid();
 
     public override PSHostUserInterface UI { get; }
 
-    public override CultureInfo CurrentCulture => CultureInfo.InvariantCulture;
+    public override CultureInfo CurrentCulture => CultureInfo.CurrentCulture;
 
-    public override CultureInfo CurrentUICulture => CultureInfo.InstalledUICulture;
+    public override CultureInfo CurrentUICulture => CultureInfo.CurrentUICulture;
 
     public override void EnterNestedPrompt()
     {
-        throw new NotImplementedException();
+        throw new NotSupportedException("Nested PowerShell prompts are not supported.");
     }
 
     public override void ExitNestedPrompt()
     {
-        throw new NotImplementedException();
+        throw new NotSupportedException("Nested PowerShell prompts are not supported.");
     }
 
     public override void NotifyBeginApplication()
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print("[Host] NottifyBeginApplication");
+#endif
+        // Do nothing
     }
 
     public override void NotifyEndApplication()
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print("[Host] NottifyEndApplication");
+#endif
+        // Do nothing
     }
 
     public override void SetShouldExit(int exitCode)
     {
-        throw new NotImplementedException();
+#if DEBUG
+        Debug.Print($"[Host] SetShouldExit({exitCode})");
+#endif
+        // Do nothing
     }
 }
