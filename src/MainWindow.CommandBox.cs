@@ -77,8 +77,8 @@ public partial class MainWindow
             if (_completionWindow.TryOnKeyDown(e))
             {
                 e.Handled = true;
-                return;
             }
+            return;
         }
         switch (e.Key)
         {

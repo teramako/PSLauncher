@@ -261,6 +261,7 @@ public partial class CompletionWindow : Window
         switch (e.Key)
         {
             case Key.Enter:
+            case Key.Tab:
                 MainWindow.AcceptCompletion(CurrentCommandCompletion);
                 Hide();
                 return true;
@@ -269,12 +270,10 @@ public partial class CompletionWindow : Window
                 return true;
             case Key.Down:
             case Key.N when Keyboard.Modifiers is ModifierKeys.Control:
-            case Key.Tab when Keyboard.Modifiers is ModifierKeys.None:
                 SelectNext();
                 return true;
             case Key.Up:
             case Key.P when Keyboard.Modifiers is ModifierKeys.Control:
-            case Key.Tab when Keyboard.Modifiers is ModifierKeys.Shift:
                 SelectPrevious();
                 return true;
             case Key.PageDown:
@@ -291,6 +290,18 @@ public partial class CompletionWindow : Window
             case Key.U when Keyboard.Modifiers is ModifierKeys.Control:
                 MovePage(false, 0.5);
                 return true;
+        }
+
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) > 0)
+        {
+            Hide();
+            return false;
+        }
+
+        if (CurrentCommandCompletion.CurrentMatchIndex >= 0)
+        {
+            MainWindow.AcceptCompletion(CurrentCommandCompletion);
+            Hide();
         }
         return false;
     }
