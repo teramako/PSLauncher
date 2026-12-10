@@ -1,3 +1,4 @@
+using PSLauncher.Views;
 using System.Management.Automation;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,14 +11,21 @@ namespace PSLauncher;
 
 public partial class CompletionWindow : Window
 {
-    public MainWindow MainWindow => (MainWindow)Application.Current.MainWindow;
-
     public CompletionWindow(CommandCompletion commandCompletion)
     {
         InitializeComponent();
         DataContext = this;
         CurrentCommandCompletion = commandCompletion;
         SetTheme();
+    }
+
+    public CommandBox? CommandBox { get; private set; }
+
+    public void Show(CommandBox commandBox, Point point)
+    {
+        CommandBox = commandBox;
+        (Left, Top) = (point.X, point.Y);
+        Show();
     }
 
     private void SetTheme()
@@ -247,7 +255,7 @@ public partial class CompletionWindow : Window
         if (CompletionList.SelectedIndex < 0)
             return;
         CurrentCommandCompletion.CurrentMatchIndex = CompletionList.SelectedIndex;
-        MainWindow.AcceptCompletion(CurrentCommandCompletion);
+        CommandBox?.AcceptCompletion(CurrentCommandCompletion);
         Hide();
     }
 
@@ -281,7 +289,7 @@ public partial class CompletionWindow : Window
         {
             case Key.Enter:
             case Key.Tab:
-                MainWindow.AcceptCompletion(CurrentCommandCompletion);
+                CommandBox?.AcceptCompletion(CurrentCommandCompletion);
                 Hide();
                 return true;
             case Key.Escape:
@@ -325,7 +333,7 @@ public partial class CompletionWindow : Window
 
         if (CurrentCommandCompletion.CurrentMatchIndex >= 0)
         {
-            MainWindow.AcceptCompletion(CurrentCommandCompletion);
+            CommandBox?.AcceptCompletion(CurrentCommandCompletion);
             Hide();
         }
         return false;

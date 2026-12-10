@@ -90,7 +90,7 @@ public partial class MainWindow
         finally
         {
             LocationBox.IsDropDownOpen = false;
-            CommandBox.Focus();
+            MainCommandBox.RootBox.Focus();
         }
     }
 

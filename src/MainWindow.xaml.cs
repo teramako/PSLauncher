@@ -23,21 +23,19 @@ public partial class MainWindow : Window
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        CommandBox.Focus();
+        MainCommandBox.RootBox.Focus();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         e.Cancel = true;
-        _completionWindow?.Close();
-        _completionWindow = null;
+        MainCommandBox.CloseCompletionWindow();
         Hide();
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        CommandBox.Focus();
-        InitCommandBox();
+        MainCommandBox.Focus();
         InitLocationBox();
     }
 
@@ -45,9 +43,9 @@ public partial class MainWindow : Window
     {
         if (e.LeftButton == MouseButtonState.Pressed)
         {
-            if (_completionWindow?.IsVisible ?? false)
+            if (MainCommandBox.IsCompletionWindowVisible)
             {
-                _completionWindow.Hide();
+                MainCommandBox.CompletionWindow.Hide();
             }
             DragMove();
         }
@@ -174,6 +172,43 @@ public partial class MainWindow : Window
             {
                 resultControl.FocusToContent();
             }
+        }
+    }
+
+    private async void OnCommandExecuteRequested(object sender, CommandExecuteRequestedEventArgs e)
+    {
+        var commandBox = (CommandBox)e.Source;
+        var commandLine = e.CommandLine;
+        if (await ExecuteScript(commandLine))
+        {
+            commandBox.History.Add(commandLine, e.StartTime);
+            commandBox.ClearCommandBox();
+        }
+        commandBox.History.ResetIndex();
+    }
+
+    private async void OnCommandCancelRequested(object sender, RoutedEventArgs e)
+    {
+        var commandBox = (CommandBox)e.Source;
+        if (PowerShellRunner.Main.IsRunning)
+        {
+            // Ctrl+C always stops a running command,
+            // even when text is selected.
+            e.Handled = true;
+            StopExcution(sender, e);
+        }
+        else if (!commandBox.RootBox.Selection.IsEmpty)
+        {
+            // Handle the default Ctrl-C key event for the RichTextBox
+            // (this will likely copy the selected text)
+            e.Handled = false;
+            return;
+        }
+        else
+        {
+            e.Handled = true;
+            commandBox.ClearCommandBox();
+            commandBox.History.ResetIndex();
         }
     }
 }
