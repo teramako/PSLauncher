@@ -160,6 +160,10 @@ public partial class MainWindow : Window
         Application.Current.Shutdown(0);
     }
 
+    private void HideWindow(object sender, ExecutedRoutedEventArgs e)
+    {
+        Hide();
+    }
 
     private void FocusToResultContent(object sender, ExecutedRoutedEventArgs e)
     {

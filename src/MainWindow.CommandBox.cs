@@ -97,10 +97,6 @@ public partial class MainWindow
                 }
                 History.ResetIndex();
                 break;
-            case Key.Escape:
-                e.Handled = true;
-                Hide();
-                break;
             case Key.C when Keyboard.Modifiers is ModifierKeys.Control:
                 if (PowerShellRunner.Main.IsRunning)
                 {

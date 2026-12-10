@@ -30,6 +30,7 @@
     <Window.InputBindings>
         <KeyBinding Command="ApplicationCommands.Close" Key="F4" Modifiers="Alt"/>
         <KeyBinding Command="local:Commands.FocusToResultContent" Key="R" Modifiers="Alt"/>
+        <KeyBinding Command="local:Commands.HideWindow" Key="Esc"/>
     </Window.InputBindings>
 
     <Window.CommandBindings>
@@ -37,6 +38,7 @@
         <CommandBinding Command="local:Commands.FocusToResultContent" Executed="FocusToResultContent"/>
         <CommandBinding Command="local:Commands.StopExecution" Executed="StopExcution" CanExecute="CanStopExecution"/>
         <CommandBinding Command="local:Commands.UnpinItem" Executed="UnpinItem" CanExecute="CanUnpinItem"/>
+        <CommandBinding Command="local:Commands.HideWindow" Executed="HideWindow"/>
     </Window.CommandBindings>
 
     <Border Style="{StaticResource WindowBorderStyle}">

@@ -14,6 +14,10 @@ public static class Commands
     {
         InputGestures = { new KeyGesture(Key.P, ModifierKeys.Control | ModifierKeys.Shift) }
     };
+    public static readonly RoutedUICommand HideWindow = new("Hide Window", "HideWindow", typeof(Commands))
+    {
+        InputGestures = { new KeyGesture(Key.Escape, ModifierKeys.None) }
+    };
 
     #region DataGrid
     public static readonly RoutedUICommand CopyRow = new("Copy Row", "CopyRow", typeof(Commands))
