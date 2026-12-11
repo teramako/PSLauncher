@@ -49,6 +49,8 @@
     <FlowDocumentScrollViewer MaxHeight="200">
         <FlowDocument x:Name="DocumentRoot" PagePadding="5" FontFamily="Consolas, Segoe UI Emoji"
                       Background="{StaticResource DefaultBackgroundColorBrush}"
-                      Foreground="{StaticResource DefaultForegroundColorBrush}"/>
+                      Foreground="{StaticResource DefaultForegroundColorBrush}">
+            <Section x:Name="Outputs"/>
+        </FlowDocument>
     </FlowDocumentScrollViewer>
 </UserControl>

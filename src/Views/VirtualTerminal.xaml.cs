@@ -33,7 +33,7 @@ public partial class VirtualTerminal : UserControl
         LastLine = null;
         CancellationToken = default;
         Visibility = Visibility.Collapsed;
-        DocumentRoot.Blocks.Clear();
+        Outputs.Blocks.Clear();
     }
 
     public void Init(CancellationToken cancellationToken)
@@ -41,7 +41,7 @@ public partial class VirtualTerminal : UserControl
         LastLine = null;
         CancellationToken = cancellationToken;
         Visibility = Visibility.Collapsed;
-        DocumentRoot.Blocks.Clear();
+        Outputs.Blocks.Clear();
     }
 
     /// <inheritdoc cref="PSHostUserInterface.SupportsVirtualTerminal"/>
@@ -105,12 +105,12 @@ public partial class VirtualTerminal : UserControl
                 break;
             }
             LastLine = new(new Run(line) { Foreground = foreground, Background = background }) { Background = background };
-            DocumentRoot.Blocks.Add(LastLine);
+            Outputs.Blocks.Add(LastLine);
         }
 
         _cursorPosition = LastLine is null
-            ? new(0, DocumentRoot.Blocks.Count + 1)
-            : new(new TextRange(LastLine.ElementStart, LastLine.ElementEnd).Text.Length, DocumentRoot.Blocks.Count);
+            ? new(0, Outputs.Blocks.Count + 1)
+            : new(new TextRange(LastLine.ElementStart, LastLine.ElementEnd).Text.Length, Outputs.Blocks.Count);
     }
 
     private static readonly Regex eolReg = EolReg();
@@ -150,7 +150,7 @@ public partial class VirtualTerminal : UserControl
             : ColorMap[forBackground ? ConsoleColor.Black : ConsoleColor.White];
     }
 
-    private static int AddCaptionAndMessage(FlowDocument root, string? caption, string? message)
+    private static int AddCaptionAndMessage(Section root, string? caption, string? message)
     {
         int count = 0;
         if (root.Blocks.Count > 0)
@@ -258,7 +258,7 @@ public partial class VirtualTerminal : UserControl
     {
         if (LastLine is null)
         {
-            DocumentRoot.Blocks.Add(new BlockUIContainer(control));
+            Outputs.Blocks.Add(new BlockUIContainer(control));
         }
         else
         {
@@ -299,7 +299,7 @@ public partial class VirtualTerminal : UserControl
                                                             Collection<FieldDescription> descriptions)
     {
         Visibility = Visibility.Visible;
-        var lineCount = AddCaptionAndMessage(DocumentRoot, caption, message);
+        var lineCount = AddCaptionAndMessage(Outputs, caption, message);
 
         var (grid, fieldDict) = BuildPromptGrid(descriptions);
         DocumentRoot.Blocks.Add(new BlockUIContainer(grid));
@@ -414,7 +414,7 @@ public partial class VirtualTerminal : UserControl
                                           int defaultChoice)
     {
         Visibility = Visibility.Visible;
-        var lineCount = AddCaptionAndMessage(DocumentRoot, caption, message);
+        var lineCount = AddCaptionAndMessage(Outputs, caption, message);
 
         var groupName = Guid.NewGuid().ToString();
         var (line, choiceList) = BuildChoiceLine(choices,
@@ -424,7 +424,7 @@ public partial class VirtualTerminal : UserControl
                                                      IsChecked = index == defaultChoice
                                                  });
 
-        DocumentRoot.Blocks.Add(line);
+        Outputs.Blocks.Add(line);
         var (okButton, okContainer) = AddOKButton(DocumentRoot);
 
         var session = new InputSession<int>(this,
@@ -457,7 +457,7 @@ public partial class VirtualTerminal : UserControl
                                                       IEnumerable<int> defaultChoices)
     {
         Visibility = Visibility.Visible;
-        var lineCount = AddCaptionAndMessage(DocumentRoot, caption, message);
+        var lineCount = AddCaptionAndMessage(Outputs, caption, message);
 
         var defaultChoiceSet = defaultChoices.ToHashSet();
         var (line, choiceList) = BuildChoiceLine(choices,
@@ -466,7 +466,7 @@ public partial class VirtualTerminal : UserControl
                                                      IsChecked = defaultChoiceSet.Contains(index)
                                                  });
 
-        DocumentRoot.Blocks.Add(line);
+        Outputs.Blocks.Add(line);
         var (okButton, okContainer) = AddOKButton(DocumentRoot);
 
         var session = new InputSession<Collection<int>>(this,
