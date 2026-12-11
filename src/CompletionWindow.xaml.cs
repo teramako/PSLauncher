@@ -323,6 +323,10 @@ public partial class CompletionWindow : Window
             case Key.U when Keyboard.Modifiers is ModifierKeys.Control:
                 MovePage(false, 0.5);
                 return true;
+            case Key.LeftAlt or Key.RightAlt:
+            case Key.LeftCtrl or Key.RightCtrl:
+            case Key.LeftShift or Key.RightShift:
+                return false;
         }
 
         if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) > 0)
