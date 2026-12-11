@@ -29,7 +29,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         e.Cancel = true;
-        MainCommandBox.CloseCompletionWindow();
+        CommandBox.CloseCompletionWindow();
         Hide();
     }
 
@@ -43,9 +43,9 @@ public partial class MainWindow : Window
     {
         if (e.LeftButton == MouseButtonState.Pressed)
         {
-            if (MainCommandBox.IsCompletionWindowVisible)
+            if (CommandBox.IsCompletionWindowVisible)
             {
-                MainCommandBox.CompletionWindow.Hide();
+                CommandBox.SharedCompletionWindow.Hide();
             }
             DragMove();
         }

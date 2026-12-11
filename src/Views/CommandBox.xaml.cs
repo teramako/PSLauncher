@@ -98,7 +98,7 @@ public partial class CommandBox : UserControl
 
         if (IsCompletionWindowVisible)
         {
-            if (CompletionWindow.TryOnKeyDown(e))
+            if (SharedCompletionWindow.TryOnKeyDown(e))
             {
                 e.Handled = true;
             }
@@ -248,7 +248,7 @@ public partial class CommandBox : UserControl
 
         if (IsCompletionWindowVisible)
         {
-            CompletionWindow.Hide();
+            SharedCompletionWindow.Hide();
         }
     }
 
@@ -375,18 +375,18 @@ public partial class CommandBox : UserControl
     /// <summary>
     /// The completion window that shows the list of possible completions.
     /// </summary>
-    internal CompletionWindow? CompletionWindow { get; private set; }
+    internal static CompletionWindow? SharedCompletionWindow { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether the completion window is visible.
     /// </summary>
-    [MemberNotNullWhen(true, nameof(CompletionWindow))]
-    public bool IsCompletionWindowVisible => CompletionWindow is { IsVisible: true };
+    [MemberNotNullWhen(true, nameof(SharedCompletionWindow))]
+    public static bool IsCompletionWindowVisible => SharedCompletionWindow is { IsVisible: true };
 
-    public void CloseCompletionWindow()
+    public static void CloseCompletionWindow()
     {
-        CompletionWindow?.Close();
-        CompletionWindow = null;
+        SharedCompletionWindow?.Close();
+        SharedCompletionWindow = null;
     }
 
     /// <summary>field ??= new();
@@ -431,17 +431,17 @@ public partial class CommandBox : UserControl
     /// <param name="commandCompletion"></param>
     private void ShowCompletionWindow(CommandCompletion commandCompletion)
     {
-        if (CompletionWindow is null)
+        if (SharedCompletionWindow is null)
         {
-            CompletionWindow = new CompletionWindow(commandCompletion);
+            SharedCompletionWindow = new CompletionWindow(commandCompletion);
         }
         else
         {
-            CompletionWindow.CurrentCommandCompletion = commandCompletion;
+            SharedCompletionWindow.CurrentCommandCompletion = commandCompletion;
         }
         Rect rect = RootBox.CaretPosition.GetCharacterRect(LogicalDirection.Forward);
         Point point = RootBox.PointToScreen(new(rect.X, rect.Bottom));
-        CompletionWindow.Show(this, point);
+        SharedCompletionWindow.Show(this, point);
         RootBox.Focus();
     }
 
