@@ -187,6 +187,22 @@ public partial class MainWindow : Window
         commandBox.History.ResetIndex();
     }
 
+    /// <summary>
+    /// Starts the completion process asynchronously by retrieving possible completions
+    /// and displaying them in a completion window if necessary.
+    /// </summary>
+    /// <remarks>
+    /// This method is <c>async void</c> because it is intended to be called from UI events
+    /// and does not need to return a task.
+    /// </remarks>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    private async void OnCommandCompletionRequested(object sender, CommandCompletionRequestedEventArgs e)
+    {
+        CommandCompletion? commandCompletion = await CompletionWindow.GetCompletionsAsync(e.CommandLine, e.CursorPosition, e.CurorOffset);
+        e.CommandBox.HandleCompletion(commandCompletion, e.AutoAcceptSingleMatch);
+    }
+
     private async void OnCommandCancelRequested(object sender, RoutedEventArgs e)
     {
         var commandBox = (CommandBox)e.Source;

@@ -86,6 +86,14 @@ public partial class CommandBox : UserControl
         add { AddHandler(CommandCancelRequestedEvent, value); }
         remove { RemoveHandler(CommandCancelRequestedEvent, value);  }
     }
+    public static readonly RoutedEvent CommandCompletionRequestedEvent = EventManager.RegisterRoutedEvent(
+        "CommandCompletionRequested", RoutingStrategy.Bubble, typeof(EventHandler<CommandCompletionRequestedEventArgs>), typeof(CommandBox));
+
+    public event EventHandler<CommandCompletionRequestedEventArgs> CommandCompletionReqested
+    {
+        add { AddHandler(CommandCompletionRequestedEvent, value); }
+        remove { RemoveHandler(CommandCompletionRequestedEvent, value);  }
+    }
 
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -113,22 +121,22 @@ public partial class CommandBox : UserControl
                     return;
                 }
                 e.Handled = true;
-                RaiseEvent(new CommandExecuteRequestedEventArgs(CommandExecuteRequestedEvent, e.Source)
+                RaiseEvent(new CommandExecuteRequestedEventArgs(CommandExecuteRequestedEvent, this)
                 {
                     CommandLine = GetCommandLineText()
                 });
                 break;
             case Key.C when Keyboard.Modifiers is ModifierKeys.Control:
                 e.Handled = true;
-                RaiseEvent(new(CommandCancelRequestedEvent, e.Source));
+                RaiseEvent(new(CommandCancelRequestedEvent, this));
                 break;
             case Key.Tab:
                 e.Handled = true;
-                StartCompletionAsync(autoAcceptSingleMatch: true);
+                RaiseCompletionRequestEvent(autoAcceptSingleMatch: true);
                 break;
             case Key.Space when Keyboard.Modifiers is ModifierKeys.Control:
                 e.Handled = true;
-                StartCompletionAsync(autoAcceptSingleMatch: false);
+                RaiseCompletionRequestEvent(autoAcceptSingleMatch: false);
                 break;
             case Key.P when Keyboard.Modifiers is ModifierKeys.Control:
                 e.Handled = true;
@@ -155,6 +163,25 @@ public partial class CommandBox : UserControl
                 }
                 break;
         }
+    }
+
+    private void RaiseCompletionRequestEvent(bool autoAcceptSingleMatch)
+    {
+        int cursorPos = WpfUtils.GetCaretIndex(RootBox);
+        int offset = 0;
+        string script = WpfUtils.GetInnerText(RootBox);
+        if (script.StartsWith('!'))
+        {
+            script = $"{CommandPrefix} {script[1..]}";
+            offset = CommandPrefix.Length;
+        }
+        RaiseEvent(new CommandCompletionRequestedEventArgs(CommandCompletionRequestedEvent, this)
+        {
+            CommandLine = script,
+            CursorPosition = cursorPos,
+            CurorOffset = offset,
+            AutoAcceptSingleMatch = autoAcceptSingleMatch
+        });
     }
 
     /// <summary>
@@ -389,42 +416,6 @@ public partial class CommandBox : UserControl
         SharedCompletionWindow = null;
     }
 
-    /// <summary>field ??= new();
-    /// Starts the completion process asynchronously by retrieving possible completions
-    /// and displaying them in a completion window if necessary.
-    /// </summary>
-    /// <remarks>
-    /// This method is <c>async void</c> because it is intended to be called from UI events
-    /// and does not need to return a task.
-    /// </remarks>
-    /// <param name="autoAcceptSingleMatch">
-    /// If set to true, automatically accepts the single match if only one completion is found.
-    /// </param>
-    internal async void StartCompletionAsync(bool autoAcceptSingleMatch = false)
-    {
-        CommandCompletion? commandCompletion = await GetCompletionsAsync();
-        switch (commandCompletion?.CompletionMatches.Count)
-        {
-            case null:
-            case 0:
-                return;
-            case 1:
-                commandCompletion.CurrentMatchIndex = 0;
-                if (autoAcceptSingleMatch)
-                {
-                    AcceptCompletion(commandCompletion);
-                }
-                else
-                {
-                    ShowCompletionWindow(commandCompletion);
-                }
-                return;
-            default:
-                ShowCompletionWindow(commandCompletion);
-                return;
-        }
-    }
-
     /// <summary>
     /// Shows the completion window with the provided command completions.
     /// </summary>
@@ -469,51 +460,28 @@ public partial class CommandBox : UserControl
         });
     }
 
-    /// <summary>
-    /// Asynchronously retrieves command completions for the current text in the command box.
-    /// </summary>
-    /// <remarks>
-    /// This method uses the PowerShell TabExpansion2 command to retrieve possible
-    /// completions based on the current text and cursor position in the command box.
-    /// <para>
-    /// If the command box starts with '!', it prepends the CommandPrefix to the script before invoking TabExpansion2.
-    /// </para>
-    /// </remarks>
-    /// <returns></returns>
-    private async Task<CommandCompletion?> GetCompletionsAsync()
+    public void HandleCompletion(CommandCompletion? commandCompletion, bool autoAcceptSingleMatch)
     {
-        if (PowerShellRunner.Main.IsRunning)
-            return null;
-
-        var cursorPos = WpfUtils.GetCaretIndex(RootBox);
-        int offset = 0;
-        string script = WpfUtils.GetInnerText(RootBox);
-        if (script.StartsWith('!'))
+        switch (commandCompletion?.CompletionMatches.Count)
         {
-            script = $"{CommandPrefix} {script[1..]}";
-            offset = CommandPrefix.Length;
+            case null:
+            case 0:
+                return;
+            case 1:
+                commandCompletion.CurrentMatchIndex = 0;
+                if (autoAcceptSingleMatch)
+                {
+                    AcceptCompletion(commandCompletion);
+                }
+                else
+                {
+                    ShowCompletionWindow(commandCompletion);
+                }
+                return;
+            default:
+                ShowCompletionWindow(commandCompletion);
+                return;
         }
-
-        using CancellationTokenSource cts = new(1000); // timeout: 1 second
-        try
-        {
-            PSCommand cmd = new();
-            cmd.AddCommand("TabExpansion2")
-                .AddParameter("inputScript", script)
-                .AddParameter("cursorColumn", cursorPos + offset);
-            PSDataCollection<CommandCompletion> results =
-                await PowerShellRunner.Main.SimpleInvokeAsync<CommandCompletion>(cmd, cts.Token);
-            if (results.Count > 0 && results[0] is CommandCompletion cc)
-            {
-                cc.ReplacementIndex -= offset;
-                return cc;
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.Print($"Exception: {ex}");
-        }
-        return null;
     }
     #endregion
 }

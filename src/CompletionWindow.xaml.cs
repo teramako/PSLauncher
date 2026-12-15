@@ -1,4 +1,7 @@
+using PSLauncher.Shell;
 using PSLauncher.Views;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Management.Automation;
 using System.Windows;
 using System.Windows.Controls;
@@ -341,5 +344,49 @@ public partial class CompletionWindow : Window
             Hide();
         }
         return false;
+    }
+
+    private static PSCommand CreateTabExpansion2Command(string inputScript , int cursorPosition, int cursorOffset = 0)
+    {
+        PSCommand cmd = new();
+        cmd.AddCommand("TabExpansion2")
+           .AddParameter("inputScript", inputScript)
+           .AddParameter("cursorColumn", cursorPosition + cursorOffset);
+        return cmd;
+    }
+
+    /// <summary>
+    /// Asynchronously retrieves command completions for the current text in the command box.
+    /// </summary>
+    /// <remarks>
+    /// This method uses the PowerShell TabExpansion2 command to retrieve possible
+    /// completions based on the current text and cursor position in the command box.
+    /// <para>
+    /// If the command box starts with '!', it prepends the CommandPrefix to the script before invoking TabExpansion2.
+    /// </para>
+    /// </remarks>
+    /// <returns></returns>
+    public static async Task<CommandCompletion?> GetCompletionsAsync(string inputScript , int cursorPosition, int cursorOffset = 0)
+    {
+        if (PowerShellRunner.Main.IsRunning)
+            return null;
+
+        using CancellationTokenSource cts = new(1000); // timeout: 1 second
+        try
+        {
+            PSCommand cmd = CreateTabExpansion2Command(inputScript, cursorPosition, cursorOffset);
+            PSDataCollection<CommandCompletion> results =
+                await PowerShellRunner.Main.SimpleInvokeAsync<CommandCompletion>(cmd, cts.Token);
+            if (results.Count > 0 && results[0] is CommandCompletion cc)
+            {
+                cc.ReplacementIndex -= cursorOffset;
+                return cc;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.Print($"Exception: {ex}");
+        }
+        return null;
     }
 }
