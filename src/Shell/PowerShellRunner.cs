@@ -116,7 +116,10 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
 
                 if (completed == cancelTask)
                 {
-                    _shell.Stop();
+                    await _shell.StopAsync(null, null);
+#if DEBUG
+                    Debug.Print($"Stopped: {_shell.InvocationStateInfo.State}, {_shell.InvocationStateInfo.Reason}");
+#endif
                 }
 
 #if DEBUG
