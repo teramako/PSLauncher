@@ -52,6 +52,19 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
         _shell.Streams.ClearStreams();
     }
 
+    public Collection<T> SimpleInvoke<T>(PSCommand commands)
+    {
+        try
+        {
+            _shell.Commands = commands;
+            return _shell.Invoke<T>();
+        }
+        finally
+        {
+            Clear();
+        }
+    }
+
     public async Task<PSDataCollection<PSObject>> SimpleInvokeAsync(PSCommand commands, CancellationToken cancellationToken = default)
     {
         return await SimpleInvokeAsync<PSObject>(commands, cancellationToken);

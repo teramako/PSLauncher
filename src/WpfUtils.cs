@@ -136,15 +136,21 @@ internal static class WpfUtils
 
     #region RichTextBox
     /// <summary>
+    /// Gets a text range that spans the document content.
+    /// </summary>
+    /// <param name="richTextBox">The rich text box whose document range is returned.</param>
+    /// <returns>A text range from the start of the document to the end of the document.</returns>
+    public static TextRange GetDocumentRange(RichTextBox richTextBox)
+        => new(richTextBox.Document.ContentStart,
+               richTextBox.Document.ContentEnd.GetInsertionPosition(LogicalDirection.Backward));
+
+    /// <summary>
     /// Gets the normalized text contained by a rich text box.
     /// </summary>
     /// <param name="richTextBox">The rich text box whose text is retrieved.</param>
     /// <returns>The normalized inner text of the rich text box.</returns>
     public static string GetInnerText(RichTextBox richTextBox)
-    {
-        var range = new TextRange(richTextBox.Document.ContentStart, richTextBox.Document.ContentEnd);
-        return NormalizeString(range.Text);
-    }
+        => NormalizeString(GetDocumentRange(richTextBox).Text);
 
     /// <summary>
     /// Gets the character offset of the caret in the specified rich text box.

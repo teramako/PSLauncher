@@ -1,4 +1,7 @@
+using PSLauncher.Models;
+using PSLauncher.Shell;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Management.Automation;
 using System.Management.Automation.Host;
 using System.Security;
@@ -584,4 +587,139 @@ public partial class VirtualTerminal : UserControl
     {
         public bool IsChecked => Element.IsChecked ?? false;
     };
+
+    public void WriteCommandLine(string promptText, TextRange commandLine)
+    {
+        Visibility = Visibility.Visible;
+        Paragraph line = new(new Run($"{promptText} "));
+        Outputs.Blocks.Add(line);
+
+        using MemoryStream cmdLineStream = new();
+        commandLine.Save(cmdLineStream, DataFormats.XamlPackage);
+
+        var toRange = new TextRange(line.ContentEnd, line.ContentEnd);
+        toRange.Load(cmdLineStream, DataFormats.XamlPackage);
+    }
+
+    public void WritePSResult(ICollection<PSObject> psResults)
+    {
+        Visibility = Visibility.Visible;
+        LastLine = null;
+        if (psResults.Count == 0)
+            return;
+
+        Section outputSection = new();
+        Outputs.Blocks.Add(outputSection);
+
+        Collection<PSObject> formatedObjects = [];
+        Collection<object> remainingObjects = [];
+        foreach (var pso in psResults)
+        {
+            if (pso is null)
+                continue;
+            var obj = Utils.GetBaseObject(pso);
+            switch (obj)
+            {
+                case string:
+                case int or uint or long or ulong or short or ushort or byte or sbyte or float or double or decimal:
+                case bool:
+                case Enum:
+                    WriteFormattedObjects(formatedObjects, outputSection);
+                    WriteObjects(remainingObjects, outputSection);
+                    outputSection.Blocks.Add(new Paragraph(new Run($"{obj}")));
+                    continue;
+            }
+            var t = obj.GetType();
+            if (t.Namespace == "Microsoft.PowerShell.Commands.Internal.Format")
+            {
+                WriteObjects(remainingObjects, outputSection);
+                switch (t.Name)
+                {
+                    case "FormatStartData":
+                        WriteFormattedObjects(formatedObjects, outputSection);
+                        formatedObjects.Add(pso);
+                        continue;
+                    case "GroupStartData":
+                    case "FormatEntryData":
+                    case "GroupEndData":
+                        formatedObjects.Add(pso);
+                        continue;
+                    case "FormatEndData":
+                        formatedObjects.Add(pso);
+                        WriteFormattedObjects(formatedObjects, outputSection);
+                        continue;
+                }
+            }
+            WriteFormattedObjects(formatedObjects, outputSection);
+            remainingObjects.Add(obj);
+        }
+        WriteFormattedObjects(formatedObjects, outputSection);
+        WriteObjects(remainingObjects, outputSection);
+    }
+
+    private static void WriteFormattedObjects(Collection<PSObject> formatedObjects, Section outputSection)
+    {
+        if (formatedObjects.Count == 0)
+            return;
+
+        try
+        {
+            var cmd = new PSCommand();
+            cmd.AddCommand("Out-String")
+               .AddParameter("Stream")
+               .AddParameter("InputObject", formatedObjects);
+            var lines = PowerShellRunner.Sub.SimpleInvoke<string>(cmd);
+            Paragraph paragraph = new();
+            outputSection.Blocks.Add(paragraph);
+            foreach (var line in lines)
+            {
+                paragraph.Inlines.Add(line);
+                paragraph.Inlines.Add(new LineBreak());
+            }
+        }
+        finally
+        {
+            formatedObjects.Clear();
+        }
+    }
+
+    private static void WriteObjects(Collection<object> objects, Section outputSection)
+    {
+        if (objects.Count == 0)
+            return;
+
+        try
+        {
+            var objectTreeList = objects.Count == 1
+                ? ObjectTreeList.Build(objects[0])
+                : ObjectTreeList.Build(objects);
+            if (objectTreeList is null)
+                return;
+
+            if (objectTreeList.HasDisplayData)
+            {
+                Paragraph line = new(new Run(objectTreeList.DisplayData));
+                outputSection.Blocks.Add(line);
+            }
+            if (objectTreeList.Count > 0)
+            {
+                var objectTree = new ObjectListView()
+                {
+                    DataContext = objectTreeList
+                };
+                var expander = new Expander()
+                {
+                    Header = objectTreeList.Description,
+                    Content = objectTree,
+                    MaxHeight = 500,
+                    IsExpanded = true
+                };
+                outputSection.Blocks.Add(new BlockUIContainer(expander));
+            }
+        }
+        finally
+        {
+            objects.Clear();
+        }
+    }
 }

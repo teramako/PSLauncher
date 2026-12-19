@@ -1,4 +1,3 @@
-using PSLauncher.Models;
 using PSLauncher.Shell;
 using PSLauncher.Views;
 using System.ComponentModel;
@@ -88,6 +87,7 @@ public partial class MainWindow : Window
 
         psExectionStopSource = new();
         VirtualTerminal.Init(psExectionStopSource.Token);
+        VirtualTerminal.WriteCommandLine(">", WpfUtils.GetDocumentRange(MainCommandBox.RootBox));
 
         using (psExectionStopSource)
         {
@@ -104,7 +104,7 @@ public partial class MainWindow : Window
                     ExecutionStatus.Stop();
                 }
 
-                await ShowResult(psResults);
+                VirtualTerminal.WritePSResult(psResults);
                 isSuccess = true;
             }
             catch (PipelineStoppedException stoppedException)
@@ -117,7 +117,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                ShowResult(ex);
+                VirtualTerminal.Write(ConsoleColor.Red, (ConsoleColor)(-1), $"{ex}", true);
             }
             finally
             {
@@ -134,17 +134,6 @@ public partial class MainWindow : Window
         {
             StreamStatusPanel.Dispatcher.InvokeAsync(() => StreamStatusPanel.AddRecord(e.Record), DispatcherPriority.Background);
         }
-    }
-
-    private async Task ShowResult(PSDataCollection<PSObject> psDataCollection, CancellationToken cancellationToken = default)
-    {
-        var results = await ObjectTreeList.BuildAsync(psDataCollection, cancellationToken);
-        ResultContent.DataContext = results;
-    }
-    private void ShowResult(object obj)
-    {
-        var results = ObjectTreeList.Build(obj);
-        ResultContent.DataContext = results;
     }
 
     private void UpdateStatus()
