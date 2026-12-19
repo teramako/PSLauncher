@@ -389,4 +389,29 @@ public partial class CompletionWindow : Window
         }
         return null;
     }
+
+    public static CommandCompletion? GetCompletions(PowerShell shell, string inputScript, int cursorPosition, int cursorOffset = 0)
+    {
+        try
+        {
+            shell.Commands = CreateTabExpansion2Command(inputScript, cursorPosition, cursorOffset);
+            Collection<CommandCompletion> results = shell.Invoke<CommandCompletion>();
+            if (results.Count > 0 && results[0] is CommandCompletion cc)
+            {
+                cc.ReplacementIndex -= cursorOffset;
+                return cc;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.Print($"Exception: {ex}");
+        }
+        finally
+        {
+            shell.Commands.Clear();
+            shell.Streams.ClearStreams();
+
+        }
+        return null;
+    }
 }
