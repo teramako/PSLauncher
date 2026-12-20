@@ -152,18 +152,6 @@ public partial class MainWindow : Window
         Hide();
     }
 
-    private void FocusToResultContent(object sender, ExecutedRoutedEventArgs e)
-    {
-        if (ResultContent.TryFindChild<ContentPresenter>(out var contentPresenter)
-            && contentPresenter.TryFindChild<UserControl>(out var control))
-        {
-            if (control is IResultContentControl resultControl)
-            {
-                resultControl.FocusToContent();
-            }
-        }
-    }
-
     private async void OnCommandExecuteRequested(object sender, CommandExecuteRequestedEventArgs e)
     {
         var commandBox = (CommandBox)e.Source;
