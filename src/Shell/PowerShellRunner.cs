@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Management.Automation;
@@ -50,6 +51,26 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
     {
         _shell.Commands.Clear();
         _shell.Streams.ClearStreams();
+    }
+
+    /// <summary>
+    /// Creates a nested PowerShell instance.
+    /// </summary>
+    /// <returns>A nested PowerShell instance.</returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    public PowerShell GetNestedShell() => _shell.CreateNestedPowerShell();
+
+    public Collection<T> SimpleInvoke<T>(PSCommand commands)
+    {
+        try
+        {
+            _shell.Commands = commands;
+            return _shell.Invoke<T>();
+        }
+        finally
+        {
+            Clear();
+        }
     }
 
     public async Task<PSDataCollection<PSObject>> SimpleInvokeAsync(PSCommand commands, CancellationToken cancellationToken = default)
@@ -116,7 +137,10 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
 
                 if (completed == cancelTask)
                 {
-                    _shell.Stop();
+                    await _shell.StopAsync(null, null);
+#if DEBUG
+                    Debug.Print($"Stopped: {_shell.InvocationStateInfo.State}, {_shell.InvocationStateInfo.Reason}");
+#endif
                 }
 
 #if DEBUG

@@ -10,7 +10,9 @@
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800"
              d:DataContext="{d:DesignInstance Type=model:ObjectTreeList}"
-             DataContextChanged="OnDataContextChanged">
+             DataContextChanged="OnDataContextChanged"
+             FontFamily="{x:Static SystemFonts.MessageFontFamily}"
+             FontSize="{x:Static SystemFonts.MessageFontSize}">
     <UserControl.Resources>
         <ControlTemplate x:Key="IconImage">
             <Image Source="{Binding Icon}" Width="16" Height="16" d:DataContext="{d:DesignInstance Type=model:FileTreeItem}"/>

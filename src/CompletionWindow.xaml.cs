@@ -1,3 +1,7 @@
+using PSLauncher.Shell;
+using PSLauncher.Views;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Management.Automation;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,14 +14,21 @@ namespace PSLauncher;
 
 public partial class CompletionWindow : Window
 {
-    public MainWindow MainWindow => (MainWindow)Application.Current.MainWindow;
-
     public CompletionWindow(CommandCompletion commandCompletion)
     {
         InitializeComponent();
         DataContext = this;
         CurrentCommandCompletion = commandCompletion;
         SetTheme();
+    }
+
+    public CommandBox? CommandBox { get; private set; }
+
+    public void Show(CommandBox commandBox, Point point)
+    {
+        CommandBox = commandBox;
+        (Left, Top) = (point.X, point.Y);
+        Show();
     }
 
     private void SetTheme()
@@ -61,7 +72,7 @@ public partial class CompletionWindow : Window
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         int exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
-        NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE,
+        _ = NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE,
             exStyle | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
 
         HwndSource source = HwndSource.FromHwnd(hwnd);
@@ -136,6 +147,25 @@ public partial class CompletionWindow : Window
     }
 
     /// <summary>
+    /// Select the first item in the completion list
+    /// </summary>
+    public void SelectFirstItem()
+    {
+        CompletionList.SelectedIndex = 0;
+        ScrollIntoView(0);
+    }
+
+    /// <summary>
+    /// Select the last item in the completion list
+    /// </summary>
+    public void SelectLastItem()
+    {
+        var index = CurrentCommandCompletion.CompletionMatches.Count - 1;
+        CompletionList.SelectedIndex = index;
+        ScrollIntoView(index);
+    }
+
+    /// <summary>
     /// ScrollViewer in the <seealso cref="CompletionList"/>.
     /// </summary>
     private ScrollViewer? _completionScrollViewer;
@@ -194,8 +224,7 @@ public partial class CompletionWindow : Window
         if (CompletionList.SelectedItem is CompletionResult item && !string.IsNullOrEmpty(item.ToolTip))
         {
             DetailText.Text = item.ToolTip;
-            var container = CompletionList.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
-            if (container is null)
+            if (CompletionList.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement container)
                 return;
             DetailPopup.PlacementTarget = container;
             DetailPopup.IsOpen = true;
@@ -228,7 +257,7 @@ public partial class CompletionWindow : Window
         if (CompletionList.SelectedIndex < 0)
             return;
         CurrentCommandCompletion.CurrentMatchIndex = CompletionList.SelectedIndex;
-        MainWindow.AcceptCompletion(CurrentCommandCompletion);
+        CommandBox?.AcceptCompletion(CurrentCommandCompletion);
         Hide();
     }
 
@@ -261,7 +290,8 @@ public partial class CompletionWindow : Window
         switch (e.Key)
         {
             case Key.Enter:
-                MainWindow.AcceptCompletion(CurrentCommandCompletion);
+            case Key.Tab:
+                CommandBox?.AcceptCompletion(CurrentCommandCompletion);
                 Hide();
                 return true;
             case Key.Escape:
@@ -269,13 +299,17 @@ public partial class CompletionWindow : Window
                 return true;
             case Key.Down:
             case Key.N when Keyboard.Modifiers is ModifierKeys.Control:
-            case Key.Tab when Keyboard.Modifiers is ModifierKeys.None:
                 SelectNext();
                 return true;
             case Key.Up:
             case Key.P when Keyboard.Modifiers is ModifierKeys.Control:
-            case Key.Tab when Keyboard.Modifiers is ModifierKeys.Shift:
                 SelectPrevious();
+                return true;
+            case Key.Home:
+                SelectFirstItem();
+                return true;
+            case Key.End:
+                SelectLastItem();
                 return true;
             case Key.PageDown:
             case Key.F when Keyboard.Modifiers is ModifierKeys.Control:
@@ -291,7 +325,92 @@ public partial class CompletionWindow : Window
             case Key.U when Keyboard.Modifiers is ModifierKeys.Control:
                 MovePage(false, 0.5);
                 return true;
+            case Key.LeftAlt or Key.RightAlt:
+            case Key.LeftCtrl or Key.RightCtrl:
+            case Key.LeftShift or Key.RightShift:
+                return false;
+        }
+
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) > 0)
+        {
+            Hide();
+            return false;
+        }
+
+        if (CurrentCommandCompletion.CurrentMatchIndex >= 0)
+        {
+            CommandBox?.AcceptCompletion(CurrentCommandCompletion);
+            Hide();
         }
         return false;
+    }
+
+    private static PSCommand CreateTabExpansion2Command(string inputScript , int cursorPosition, int cursorOffset = 0)
+    {
+        PSCommand cmd = new();
+        cmd.AddCommand("TabExpansion2")
+           .AddParameter("inputScript", inputScript)
+           .AddParameter("cursorColumn", cursorPosition + cursorOffset);
+        return cmd;
+    }
+
+    /// <summary>
+    /// Asynchronously retrieves command completions for the current text in the command box.
+    /// </summary>
+    /// <remarks>
+    /// This method uses the PowerShell TabExpansion2 command to retrieve possible
+    /// completions based on the current text and cursor position in the command box.
+    /// <para>
+    /// If the command box starts with '!', it prepends the CommandPrefix to the script before invoking TabExpansion2.
+    /// </para>
+    /// </remarks>
+    /// <returns></returns>
+    public static async Task<CommandCompletion?> GetCompletionsAsync(string inputScript , int cursorPosition, int cursorOffset = 0)
+    {
+        if (PowerShellRunner.Main.IsRunning)
+            return null;
+
+        using CancellationTokenSource cts = new(1000); // timeout: 1 second
+        try
+        {
+            PSCommand cmd = CreateTabExpansion2Command(inputScript, cursorPosition, cursorOffset);
+            PSDataCollection<CommandCompletion> results =
+                await PowerShellRunner.Main.SimpleInvokeAsync<CommandCompletion>(cmd, cts.Token);
+            if (results.Count > 0 && results[0] is CommandCompletion cc)
+            {
+                cc.ReplacementIndex -= cursorOffset;
+                return cc;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.Print($"Exception: {ex}");
+        }
+        return null;
+    }
+
+    public static CommandCompletion? GetCompletions(PowerShell shell, string inputScript, int cursorPosition, int cursorOffset = 0)
+    {
+        try
+        {
+            shell.Commands = CreateTabExpansion2Command(inputScript, cursorPosition, cursorOffset);
+            Collection<CommandCompletion> results = shell.Invoke<CommandCompletion>();
+            if (results.Count > 0 && results[0] is CommandCompletion cc)
+            {
+                cc.ReplacementIndex -= cursorOffset;
+                return cc;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.Print($"Exception: {ex}");
+        }
+        finally
+        {
+            shell.Commands.Clear();
+            shell.Streams.ClearStreams();
+
+        }
+        return null;
     }
 }

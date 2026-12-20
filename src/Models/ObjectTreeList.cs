@@ -302,27 +302,6 @@ public class ObjectTreeList : IObjectList, INotifyPropertyChanged
         return EnumerateTreeItems(rootItems.Order(comparer), childrenMap);
     }
 
-    /// <summary>
-    /// Build <seealso cref="ObjectTreeList"/> instance from results of <seealso cref="PowerShell.Invoke()"/>
-    /// </summary>
-    /// <param name="psObjects"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    public static async Task<ObjectTreeList?> BuildAsync(PSDataCollection<PSObject> psObjects, CancellationToken cancellationToken = default)
-    {
-        int itemCount = psObjects.Count;
-        if (itemCount == 0)
-        {
-            return null;
-        }
-        if (itemCount == 1)
-        {
-            return Build(psObjects[0]);
-        }
-
-        return Build(NormalizePSObjects(psObjects, cancellationToken).ToBlockingEnumerable(cancellationToken));
-    }
-
     public static ObjectTreeList? Build(IEnumerable enumerable, ResultDataKind kind = ResultDataKind.NotSpecified)
     {
         List<object?> objects = [];
@@ -499,79 +478,5 @@ public class ObjectTreeList : IObjectList, INotifyPropertyChanged
             yield return item;
         }
         parentTreeItem.IsExpaned = hasChildren;
-    }
-
-    private static async IAsyncEnumerable<object?> NormalizePSObjects(PSDataCollection<PSObject> pSObjects,
-                                                                      [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        PSDataCollection<PSObject> formatedObjects = [];
-        foreach (var pso in pSObjects)
-        {
-            if (pso is null)
-            {
-                yield return null;
-                continue;
-            }
-            var obj = Utils.GetBaseObject(pso);
-            var t = obj.GetType();
-            if (t.Namespace == "Microsoft.PowerShell.Commands.Internal.Format")
-            {
-                switch (t.Name)
-                {
-                    case "FormatStartData":
-                        formatedObjects.Clear();
-                        formatedObjects.Add(pso);
-                        continue;
-                    case "GroupStartData":
-                    case "FormatEntryData":
-                    case "GroupEndData":
-                        formatedObjects.Add(pso);
-                        continue;
-                    case "FormatEndData":
-                        formatedObjects.Add(pso);
-                        try
-                        {
-                            foreach (var line in await ToStringFormaattedObjects(formatedObjects, cancellationToken))
-                            {
-                                yield return line;
-                            }
-                        }
-                        finally
-                        {
-                            formatedObjects.Clear();
-                        }
-
-                        continue;
-                }
-            }
-
-            if (formatedObjects.Count > 0)
-            {
-                foreach (var line in await ToStringFormaattedObjects(formatedObjects, cancellationToken))
-                {
-                    yield return line;
-                }
-            }
-            yield return obj;
-        }
-
-    }
-
-    private static async Task<PSDataCollection<string>> ToStringFormaattedObjects(PSDataCollection<PSObject> formatedData,
-                                                                                  CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var cmd = new PSCommand();
-            cmd.AddCommand("Out-String")
-               .AddParameter("Stream")
-               .AddParameter("InputObject", formatedData);
-            return await PowerShellRunner.Sub.SimpleInvokeAsync<string>(cmd, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            Debug.Print("ToStringFormaattedObjects: {0}: {1}", ex.GetType().Name, ex.Message);
-        }
-        return [];
     }
 }

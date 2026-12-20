@@ -1,4 +1,3 @@
-using PSLauncher.Models;
 using PSLauncher.Shell;
 using PSLauncher.Views;
 using System.ComponentModel;
@@ -23,21 +22,19 @@ public partial class MainWindow : Window
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        CommandBox.Focus();
+        MainCommandBox.RootBox.Focus();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         e.Cancel = true;
-        _completionWindow?.Close();
-        _completionWindow = null;
+        CommandBox.CloseCompletionWindow();
         Hide();
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        CommandBox.Focus();
-        InitCommandBox();
+        MainCommandBox.Focus();
         InitLocationBox();
     }
 
@@ -45,9 +42,9 @@ public partial class MainWindow : Window
     {
         if (e.LeftButton == MouseButtonState.Pressed)
         {
-            if (_completionWindow?.IsVisible ?? false)
+            if (CommandBox.IsCompletionWindowVisible)
             {
-                _completionWindow.Hide();
+                CommandBox.SharedCompletionWindow.Hide();
             }
             DragMove();
         }
@@ -58,6 +55,12 @@ public partial class MainWindow : Window
         if (ExecutionStatus.IsRunning
             && psExectionStopSource is { IsCancellationRequested: false })
         {
+            e.Handled = true;
+            if (VirtualTerminal.NestedShell is { InvocationStateInfo.State: PSInvocationState.Running } nestedShell)
+            {
+                _ = nestedShell.StopAsync(null, null);
+                return;
+            }
             psExectionStopSource.Cancel();
         }
     }
@@ -90,6 +93,7 @@ public partial class MainWindow : Window
 
         psExectionStopSource = new();
         VirtualTerminal.Init(psExectionStopSource.Token);
+        VirtualTerminal.WriteCommandLine(">", WpfUtils.GetDocumentRange(MainCommandBox.RootBox));
 
         using (psExectionStopSource)
         {
@@ -106,7 +110,7 @@ public partial class MainWindow : Window
                     ExecutionStatus.Stop();
                 }
 
-                await ShowResult(psResults);
+                VirtualTerminal.WritePSResult(psResults);
                 isSuccess = true;
             }
             catch (PipelineStoppedException stoppedException)
@@ -119,14 +123,15 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                ShowResult(ex);
+                VirtualTerminal.Write(ConsoleColor.Red, (ConsoleColor)(-1), $"{ex}", true);
             }
             finally
             {
                 runner.OnOutput -= OnOutput;
                 UpdateStatus();
                 ClearProgressBox();
-                VirtualTerminal.Clear();
+                // Keep interactive output visible until the next command starts.
+                // VirtualTerminal.Clear();
             }
             return isSuccess;
         }
@@ -135,17 +140,6 @@ public partial class MainWindow : Window
         {
             StreamStatusPanel.Dispatcher.InvokeAsync(() => StreamStatusPanel.AddRecord(e.Record), DispatcherPriority.Background);
         }
-    }
-
-    private async Task ShowResult(PSDataCollection<PSObject> psDataCollection, CancellationToken cancellationToken = default)
-    {
-        var results = await ObjectTreeList.BuildAsync(psDataCollection, cancellationToken);
-        ResultContent.DataContext = results;
-    }
-    private void ShowResult(object obj)
-    {
-        var results = ObjectTreeList.Build(obj);
-        ResultContent.DataContext = results;
     }
 
     private void UpdateStatus()
@@ -159,16 +153,61 @@ public partial class MainWindow : Window
         Application.Current.Shutdown(0);
     }
 
-
-    private void FocusToResultContent(object sender, ExecutedRoutedEventArgs e)
+    private void HideWindow(object sender, ExecutedRoutedEventArgs e)
     {
-        if (ResultContent.TryFindChild<ContentPresenter>(out var contentPresenter)
-            && contentPresenter.TryFindChild<UserControl>(out var control))
+        Hide();
+    }
+
+    private async void OnCommandExecuteRequested(object sender, CommandExecuteRequestedEventArgs e)
+    {
+        var commandBox = (CommandBox)e.Source;
+        var commandLine = e.CommandLine;
+        if (await ExecuteScript(commandLine))
         {
-            if (control is IResultContentControl resultControl)
-            {
-                resultControl.FocusToContent();
-            }
+            commandBox.History.Add(commandLine, e.StartTime);
+            commandBox.ClearCommandBox();
+        }
+        commandBox.History.ResetIndex();
+    }
+
+    /// <summary>
+    /// Starts the completion process asynchronously by retrieving possible completions
+    /// and displaying them in a completion window if necessary.
+    /// </summary>
+    /// <remarks>
+    /// This method is <c>async void</c> because it is intended to be called from UI events
+    /// and does not need to return a task.
+    /// </remarks>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    private async void OnCommandCompletionRequested(object sender, CommandCompletionRequestedEventArgs e)
+    {
+        CommandCompletion? commandCompletion = await CompletionWindow.GetCompletionsAsync(e.CommandLine, e.CursorPosition, e.CurorOffset);
+        e.CommandBox.HandleCompletion(commandCompletion, e.AutoAcceptSingleMatch);
+    }
+
+    private async void OnCommandCancelRequested(object sender, RoutedEventArgs e)
+    {
+        var commandBox = (CommandBox)e.Source;
+        if (PowerShellRunner.Main.IsRunning)
+        {
+            // Ctrl+C always stops a running command,
+            // even when text is selected.
+            e.Handled = true;
+            StopExcution(sender, e);
+        }
+        else if (!commandBox.RootBox.Selection.IsEmpty)
+        {
+            // Handle the default Ctrl-C key event for the RichTextBox
+            // (this will likely copy the selected text)
+            e.Handled = false;
+            return;
+        }
+        else
+        {
+            e.Handled = true;
+            commandBox.ClearCommandBox();
+            commandBox.History.ResetIndex();
         }
     }
 }

@@ -25,7 +25,7 @@ public class GetCommandHistoryCommand : Cmdlet
     private IEnumerable<CommandHistory.HistoryInfo> GetHistories()
     {
         return App.Current.MainWindow is MainWindow mainWindow
-            ? mainWindow.History.GetHistories()
+            ? mainWindow.MainCommandBox.History.GetHistories()
             : [];
     }
 }

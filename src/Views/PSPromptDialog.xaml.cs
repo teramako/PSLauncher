@@ -117,9 +117,6 @@ public partial class PSPromptDialog : Window
 
             if (desc.IsMandatory)
             {
-/// <summary>
-/// PromptDialog.xaml の相互作用ロジック
-/// </summary>
                 var indicator = new TextBlock
                 {
                     Text = "*",
