@@ -72,7 +72,7 @@ public partial class CompletionWindow : Window
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         int exStyle = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
-        NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE,
+        _ = NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE,
             exStyle | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
 
         HwndSource source = HwndSource.FromHwnd(hwnd);
@@ -224,8 +224,7 @@ public partial class CompletionWindow : Window
         if (CompletionList.SelectedItem is CompletionResult item && !string.IsNullOrEmpty(item.ToolTip))
         {
             DetailText.Text = item.ToolTip;
-            var container = CompletionList.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
-            if (container is null)
+            if (CompletionList.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement container)
                 return;
             DetailPopup.PlacementTarget = container;
             DetailPopup.IsOpen = true;
