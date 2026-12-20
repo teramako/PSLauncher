@@ -55,6 +55,12 @@ public partial class MainWindow : Window
         if (ExecutionStatus.IsRunning
             && psExectionStopSource is { IsCancellationRequested: false })
         {
+            e.Handled = true;
+            if (VirtualTerminal.NestedShell is { InvocationStateInfo.State: PSInvocationState.Running } nestedShell)
+            {
+                _ = nestedShell.StopAsync(null, null);
+                return;
+            }
             psExectionStopSource.Cancel();
         }
     }
