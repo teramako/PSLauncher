@@ -46,7 +46,7 @@
             <Setter Property="Padding" Value="3"/>
         </Style>
     </UserControl.Resources>
-    <FlowDocumentScrollViewer MaxHeight="200">
+    <FlowDocumentScrollViewer MaxHeight="600">
         <FlowDocument x:Name="DocumentRoot" PagePadding="5" FontFamily="Consolas, Segoe UI Emoji"
                       Background="{StaticResource DefaultBackgroundColorBrush}"
                       Foreground="{StaticResource DefaultForegroundColorBrush}">
