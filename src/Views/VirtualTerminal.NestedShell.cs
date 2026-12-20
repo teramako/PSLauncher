@@ -10,7 +10,7 @@ namespace PSLauncher.Views;
 public partial class VirtualTerminal
 {
 
-    internal class CommandPrompt
+    internal class CommandPrompt : IDisposable
     {
         public CommandBox CommandBox { get; }
         public TextBlock Prompt { get; } = new();
@@ -99,6 +99,14 @@ public partial class VirtualTerminal
             Completion?.TrySetResult(e);
             Reset();
         }
+
+        public void Dispose()
+        {
+            Reset();
+            CommandBox.CommandExecuteRequested -= OnCommandExecuteRequested;
+            CommandBox.CommandCompletionReqested -= OnCommandCompletionRequested;
+            Debug.Print("[CommandPrompt] Disposed");
+        }
     }
 
     private CommandPrompt? _commandPrompt;
@@ -128,6 +136,16 @@ public partial class VirtualTerminal
         _commandPrompt.CommandBox.ClearCommandBox();
         DocumentRoot.Blocks.Remove(_commandPrompt.Block);
         DocumentRoot.Focus();
+    }
+
+    internal void ClearCommandPrompt()
+    {
+        if (_commandPrompt is null)
+            return;
+
+        DocumentRoot.Blocks.Remove(_commandPrompt.Block);
+        _commandPrompt.Dispose();
+        _commandPrompt = null;
     }
 
     internal PowerShell? NestedShell { get; set; }

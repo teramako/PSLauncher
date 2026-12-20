@@ -96,10 +96,12 @@ internal class PSLauncherHost : PSHost
             catch (OperationCanceledException canceledException)
             {
                 _nestedPromptLevel = 0;
+                _win.Dispatcher.Invoke(_win.VirtualTerminal.ClearCommandPrompt);
                 throw new PipelineStoppedException("Prompt was canceled", canceledException);
             }
         }
 
+        _win.Dispatcher.Invoke(_win.VirtualTerminal.ClearCommandPrompt);
 #if DEBUG
         Debug.Print($"[Host] Exit NestedPrompt");
 #endif
