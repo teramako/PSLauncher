@@ -599,6 +599,7 @@ public partial class VirtualTerminal : UserControl
 
         var toRange = new TextRange(line.ContentEnd, line.ContentEnd);
         toRange.Load(cmdLineStream, DataFormats.XamlPackage);
+        toRange.ApplyPropertyValue(TextElement.FontSizeProperty, Outputs.FontSize);
     }
 
     public void WritePSResult(ICollection<PSObject> psResults)
