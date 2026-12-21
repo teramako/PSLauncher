@@ -122,7 +122,7 @@ public partial class VirtualTerminal
         {
             DocumentRoot.Blocks.Add(_commandPrompt.Block);
         }
-        FocusLater(_commandPrompt.CommandBox.RootBox);
+        FocusLater(_commandPrompt.CommandBox);
 
         return tcs.Task;
     }
@@ -131,7 +131,7 @@ public partial class VirtualTerminal
         if (_commandPrompt is null)
             return;
 
-        WriteCommandLine(_commandPrompt.Prompt.Text, WpfUtils.GetDocumentRange(_commandPrompt.CommandBox.RootBox));
+        WriteCommandLine(_commandPrompt.Prompt.Text, WpfUtils.GetDocumentRange(_commandPrompt.CommandBox));
 
         _commandPrompt.CommandBox.ClearCommandBox();
         DocumentRoot.Blocks.Remove(_commandPrompt.Block);

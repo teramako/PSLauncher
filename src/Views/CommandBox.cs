@@ -1,5 +1,4 @@
 using PSLauncher.Models;
-using PSLauncher.Shell;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Management.Automation;
@@ -13,16 +12,31 @@ using System.Windows.Threading;
 
 namespace PSLauncher.Views;
 
-public partial class CommandBox : UserControl
+/// <summary>
+/// Command input box with PowerShell based <seealso cref="RichTextBox"/>.
+/// <para>
+/// Provides:
+/// <list type="bullet">
+/// <item>Syntax highlighting</item>
+/// <item>IME Support</item>
+/// <item>Command history</item>
+/// <item>Event based completion and execution requests</item>
+/// </list>
+/// </para>
+/// </summary>
+public class CommandBox : RichTextBox
 {
-    public CommandBox()
+    static CommandBox()
     {
-        InitializeComponent();
-        TextCompositionManager.AddPreviewTextInputStartHandler(RootBox, OnTextCompositionStarted);
-        TextCompositionManager.AddPreviewTextInputHandler(RootBox, OnTextCompositionEnded);
-        DataObject.AddPastingHandler(RootBox, OnPaste);
+        DefaultStyleKeyProperty.OverrideMetadata(typeof(CommandBox), new FrameworkPropertyMetadata(typeof(CommandBox)));
     }
 
+    public CommandBox()
+    {
+        TextCompositionManager.AddPreviewTextInputStartHandler(this, OnTextCompositionStarted);
+        TextCompositionManager.AddPreviewTextInputHandler(this, OnTextCompositionEnded);
+        DataObject.AddPastingHandler(this, OnPaste);
+    }
     public const string CommandPrefix = @"Start-Process";
 
     public CommandHistory History => field ??= new();
@@ -76,7 +90,7 @@ public partial class CommandBox : UserControl
     public event EventHandler<CommandExecuteRequestedEventArgs> CommandExecuteRequested
     {
         add { AddHandler(CommandExecuteRequestedEvent, value); }
-        remove { RemoveHandler(CommandExecuteRequestedEvent, value);  }
+        remove { RemoveHandler(CommandExecuteRequestedEvent, value); }
     }
     public static readonly RoutedEvent CommandCancelRequestedEvent = EventManager.RegisterRoutedEvent(
         "CommandCancelRequested", RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(CommandBox));
@@ -84,7 +98,7 @@ public partial class CommandBox : UserControl
     public event RoutedEventHandler CommandCancelRequested
     {
         add { AddHandler(CommandCancelRequestedEvent, value); }
-        remove { RemoveHandler(CommandCancelRequestedEvent, value);  }
+        remove { RemoveHandler(CommandCancelRequestedEvent, value); }
     }
     public static readonly RoutedEvent CommandCompletionRequestedEvent = EventManager.RegisterRoutedEvent(
         "CommandCompletionRequested", RoutingStrategy.Bubble, typeof(EventHandler<CommandCompletionRequestedEventArgs>), typeof(CommandBox));
@@ -92,15 +106,16 @@ public partial class CommandBox : UserControl
     public event EventHandler<CommandCompletionRequestedEventArgs> CommandCompletionReqested
     {
         add { AddHandler(CommandCompletionRequestedEvent, value); }
-        remove { RemoveHandler(CommandCompletionRequestedEvent, value);  }
+        remove { RemoveHandler(CommandCompletionRequestedEvent, value); }
     }
 
-    private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    protected override async void OnPreviewKeyDown(KeyEventArgs e)
     {
-        Debug.Print($"[CommandBox] OnPreviewKeyDown: {e.Key} , {Keyboard.Modifiers}");
+        // Debug.Print($"[CommandBox] OnPreviewKeyDown: {e.Key} , {Keyboard.Modifiers}");
         if (ImeComposing)
         {
             // Skip processing while IME input is active
+            base.OnKeyDown(e);
             return;
         }
 
@@ -118,7 +133,7 @@ public partial class CommandBox : UserControl
             case Key.Enter:
                 if (Keyboard.Modifiers is ModifierKeys.Shift)
                 {
-                    return;
+                    break;
                 }
                 e.Handled = true;
                 RaiseEvent(new CommandExecuteRequestedEventArgs(CommandExecuteRequestedEvent, this)
@@ -127,8 +142,10 @@ public partial class CommandBox : UserControl
                 });
                 break;
             case Key.C when Keyboard.Modifiers is ModifierKeys.Control:
-                e.Handled = true;
-                RaiseEvent(new(CommandCancelRequestedEvent, this));
+                var cancelEvent = new RoutedEventArgs(CommandCancelRequestedEvent, this);
+                RaiseEvent(cancelEvent);
+                if (cancelEvent.Handled)
+                    return;
                 break;
             case Key.Tab:
                 e.Handled = true;
@@ -163,13 +180,14 @@ public partial class CommandBox : UserControl
                 }
                 break;
         }
+        base.OnPreviewKeyDown(e);
     }
 
     private void RaiseCompletionRequestEvent(bool autoAcceptSingleMatch)
     {
-        int cursorPos = WpfUtils.GetCaretIndex(RootBox);
+        int cursorPos = WpfUtils.GetCaretIndex(this);
         int offset = 0;
-        string script = WpfUtils.GetInnerText(RootBox);
+        string script = WpfUtils.GetInnerText(this);
         if (script.StartsWith('!'))
         {
             script = $"{CommandPrefix} {script[1..]}";
@@ -190,7 +208,7 @@ public partial class CommandBox : UserControl
     /// <returns>The command-line text, with a leading exclamation mark replaced by the command prefix.</returns>
     public string GetCommandLineText()
     {
-        string commandLine = WpfUtils.GetInnerText(RootBox);
+        string commandLine =  WpfUtils.GetInnerText(this);
         if (commandLine.StartsWith('!'))
         {
             commandLine = $@"{CommandPrefix} {commandLine[1..]}";
@@ -244,12 +262,12 @@ public partial class CommandBox : UserControl
         try
         {
             _isChangingCommandBoxDocument = true;
-            RootBox.BeginChange();
-            action(RootBox);
+            BeginChange();
+            action(this);
         }
         finally
         {
-            RootBox.EndChange();
+            EndChange();
             _isChangingCommandBoxDocument = false;
         }
     }
@@ -261,12 +279,14 @@ public partial class CommandBox : UserControl
     /// Stops or starts <seealso cref="CommandBoxHighlightTimer"/> to highlight PowerShell code
     /// </para>
     /// </summary>
-    /// <param name="sender"></param>
     /// <param name="e"></param>
-    private void OnTextChanged(object sender, TextChangedEventArgs e)
+    protected override void OnTextChanged(TextChangedEventArgs e)
     {
         if (_isChangingCommandBoxDocument)
+        {
+            base.OnTextChanged(e);
             return;
+        }
 
         History.ResetIndex();
 
@@ -277,12 +297,13 @@ public partial class CommandBox : UserControl
         {
             SharedCompletionWindow.Hide();
         }
+        base.OnTextChanged(e);
     }
 
     private DispatcherTimer CommandBoxHighlightTimer => field ??= new(TimeSpan.FromMicroseconds(60),
                                                                       DispatcherPriority.Background,
                                                                       Highlight_Tick,
-                                                                      RootBox.Dispatcher);
+                                                                      Dispatcher);
 
     /// <summary>
     /// <seealso cref="DispatcherTimer.Tick"/> event handler for <seealso cref="CommandBoxHighlightTimer"/>
@@ -430,10 +451,10 @@ public partial class CommandBox : UserControl
         {
             SharedCompletionWindow.CurrentCommandCompletion = commandCompletion;
         }
-        Rect rect = RootBox.CaretPosition.GetCharacterRect(LogicalDirection.Forward);
-        Point point = RootBox.PointToScreen(new(rect.X, rect.Bottom));
+        Rect rect = CaretPosition.GetCharacterRect(LogicalDirection.Forward);
+        Point point = PointToScreen(new(rect.X, rect.Bottom));
         SharedCompletionWindow.Show(this, point);
-        RootBox.Focus();
+        Focus();
     }
 
     /// <summary>

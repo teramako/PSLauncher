@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        MainCommandBox.RootBox.Focus();
+        MainCommandBox.Focus();
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -93,7 +93,7 @@ public partial class MainWindow : Window
 
         psExectionStopSource = new();
         VirtualTerminal.Init(psExectionStopSource.Token);
-        VirtualTerminal.WriteCommandLine(">", WpfUtils.GetDocumentRange(MainCommandBox.RootBox));
+        VirtualTerminal.WriteCommandLine(">", WpfUtils.GetDocumentRange(MainCommandBox));
 
         using (psExectionStopSource)
         {
@@ -196,7 +196,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             StopExcution(sender, e);
         }
-        else if (!commandBox.RootBox.Selection.IsEmpty)
+        else if (!commandBox.Selection.IsEmpty)
         {
             // Handle the default Ctrl-C key event for the RichTextBox
             // (this will likely copy the selected text)

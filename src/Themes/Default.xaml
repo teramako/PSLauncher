@@ -1,9 +1,22 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:PSLauncher"
+                    xmlns:view="clr-namespace:PSLauncher.Views"
                     xmlns:converter="clr-namespace:PSLauncher.Converters">
 
     <converter:IndentConverter x:Key="IndentConverter"/>
+
+    <!-- CommandBox Resource and Style -->
+    <ResourceDictionary x:Key="CommandBoxResource">
+        <Style TargetType="Paragraph">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+    </ResourceDictionary>
+    <Style TargetType="view:CommandBox" BasedOn="{StaticResource DefaultRichTextBoxStyle}"
+           Resources="{StaticResource CommandBoxResource}">
+        <Setter Property="FontFamily" Value="Consolas, HackGen Console NF"/>
+        <Setter Property="InputMethod.PreferredImeState" Value="Off"/>
+    </Style>
 
     <!-- Expand Button Style in DataGrid -->
     <Style x:Key="ExpandToggleStyle" TargetType="ToggleButton">
