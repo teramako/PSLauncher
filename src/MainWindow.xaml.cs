@@ -74,7 +74,7 @@ public partial class MainWindow : Window
 
     private CancellationTokenSource? psExectionStopSource;
 
-    private async Task<bool> ExecuteScript(string script)
+    private async Task<bool> ExecuteScript(string script, CommandBox commandBox)
     {
         var runner = PowerShellRunner.Main;
         if (runner.IsRunning)
@@ -93,7 +93,7 @@ public partial class MainWindow : Window
 
         psExectionStopSource = new();
         VirtualTerminal.Init(psExectionStopSource.Token);
-        VirtualTerminal.WriteCommandLine(">", MainCommandBox.GetDocumentRange());
+        VirtualTerminal.WriteCommandLine(">", commandBox.GetDocumentRange());
 
         using (psExectionStopSource)
         {
@@ -160,9 +160,9 @@ public partial class MainWindow : Window
 
     private async void OnCommandExecuteRequested(object sender, CommandExecuteRequestedEventArgs e)
     {
-        var commandBox = (CommandBox)e.Source;
+        var commandBox = e.CommandBox;
         var commandLine = e.CommandLine;
-        if (await ExecuteScript(commandLine))
+        if (await ExecuteScript(commandLine, commandBox))
         {
             commandBox.History.Add(commandLine, e.StartTime);
             commandBox.ClearCommandBox();
