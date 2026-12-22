@@ -185,9 +185,9 @@ public class CommandBox : RichTextBox
 
     private void RaiseCompletionRequestEvent(bool autoAcceptSingleMatch)
     {
-        int cursorPos = WpfUtils.GetCaretIndex(this);
+        int cursorPos = GetCaretIndex();
         int offset = 0;
-        string script = WpfUtils.GetInnerText(this);
+        string script = GetInnerText();
         if (script.StartsWith('!'))
         {
             script = $"{CommandPrefix} {script[1..]}";
@@ -203,12 +203,35 @@ public class CommandBox : RichTextBox
     }
 
     /// <summary>
+    /// Gets a text range that spans the document content.
+    /// </summary>
+    /// <returns>A text range from the start of the document to the end of the document.</returns>
+    public TextRange GetDocumentRange()
+        => new(Document.ContentStart, Document.ContentEnd.GetInsertionPosition(LogicalDirection.Backward));
+
+    /// <summary>
+    /// Gets the normalized command-line text.
+    /// </summary>
+    /// <returns>The normalized inner text of the rich text box.</returns>
+    public string GetInnerText()
+        => NormalizeString(GetDocumentRange().Text);
+
+    /// <summary>
+    /// Gets the caret offset in the normalized command-line text.
+    /// </summary>
+    /// <returns>The character offset from the start of the document to the caret, using normalized line breaks.</returns>
+    public int GetCaretIndex()
+        => NormalizeString(new TextRange(Document.ContentStart, CaretPosition).Text).Length;
+
+    private static string NormalizeString(string value) => value.Replace("\r\n", "\n");
+
+    /// <summary>
     /// Gets the command-line text from the command box.
     /// </summary>
     /// <returns>The command-line text, with a leading exclamation mark replaced by the command prefix.</returns>
     public string GetCommandLineText()
     {
-        string commandLine =  WpfUtils.GetInnerText(this);
+        string commandLine = GetInnerText();
         if (commandLine.StartsWith('!'))
         {
             commandLine = $@"{CommandPrefix} {commandLine[1..]}";
@@ -221,10 +244,10 @@ public class CommandBox : RichTextBox
     /// </summary>
     public void ClearCommandBox()
     {
-        ChangeCommandBoxDocument(richTextBox =>
+        ChangeCommandBoxDocument(() =>
         {
-            richTextBox.Document.Blocks.Clear();
-            richTextBox.CaretPosition = richTextBox.Document.ContentEnd;
+            Document.Blocks.Clear();
+            CaretPosition = Document.ContentEnd;
         });
     }
 
@@ -235,13 +258,13 @@ public class CommandBox : RichTextBox
     /// <param name="commandLine">The command line to place in the command box.</param>
     private void ReplaceCommandLine(string commandLine)
     {
-        ChangeCommandBoxDocument(richTextBox =>
+        ChangeCommandBoxDocument(() =>
         {
-            _ = new TextRange(richTextBox.Document.ContentStart, richTextBox.Document.ContentEnd)
+            _ = new TextRange(Document.ContentStart, Document.ContentEnd)
             {
                 Text = commandLine
             };
-            HighlightCommandBox(richTextBox);
+            HighlightCommandBox();
         });
     }
 
@@ -251,7 +274,7 @@ public class CommandBox : RichTextBox
     /// <remarks>The command box document change is enclosed by begin and end change operations.</remarks>
     /// <param name="action">The action that modifies the command box.</param>
     /// <exception cref="InvalidOperationException">Thrown when the method is called recursively.</exception>
-    private void ChangeCommandBoxDocument(Action<RichTextBox> action)
+    private void ChangeCommandBoxDocument(Action action)
     {
         if (_isChangingCommandBoxDocument)
         {
@@ -263,7 +286,7 @@ public class CommandBox : RichTextBox
         {
             _isChangingCommandBoxDocument = true;
             BeginChange();
-            action(this);
+            action();
         }
         finally
         {
@@ -319,9 +342,9 @@ public class CommandBox : RichTextBox
     /// <summary>
     /// Highlight the PowerShell code in <seealso cref="CommandBox"/>
     /// </summary>
-    private static void HighlightCommandBox(RichTextBox richTextBox)
+    private void HighlightCommandBox()
     {
-        var script = WpfUtils.GetInnerText(richTextBox);
+        var script = GetInnerText();
         int offset = 0;
         if (script.StartsWith('!'))
         {
@@ -343,7 +366,7 @@ public class CommandBox : RichTextBox
 
         void ResetFormat()
         {
-            var fullRange = new TextRange(richTextBox.Document.ContentStart, richTextBox.Document.ContentEnd);
+            var fullRange = new TextRange(Document.ContentStart, Document.ContentEnd);
             fullRange.ApplyPropertyValue(Inline.TextDecorationsProperty, null);
             fullRange.ApplyPropertyValue(TextElement.ForegroundProperty, Brushes.White);
         }
@@ -392,7 +415,7 @@ public class CommandBox : RichTextBox
         }
         void Apply(Token token, SolidColorBrush brush)
         {
-            var range = WpfUtils.GetRange(richTextBox, token.Extent.StartOffset - offset, token.Extent.EndOffset - offset);
+            var range = GetRange(token.Extent.StartOffset - offset, token.Extent.EndOffset - offset);
             range.ApplyPropertyValue(TextElement.ForegroundProperty, brush);
         }
         void FormatError(ParseError[] errors)
@@ -414,9 +437,41 @@ public class CommandBox : RichTextBox
         }
         void ApplyError(ParseError err, TextDecorationCollection decos)
         {
-            var range = WpfUtils.GetRange(richTextBox, err.Extent.StartOffset - offset, err.Extent.EndOffset - offset);
+            var range = GetRange(err.Extent.StartOffset - offset, err.Extent.EndOffset - offset);
             range.ApplyPropertyValue(Inline.TextDecorationsProperty, decos);
         }
+    }
+
+    /// <summary>
+    /// Gets a text range from character offsets in the command-line text.
+    /// </summary>
+    public TextRange GetRange(int start, int end)
+    {
+        var startPointer = GetTextPointerAtOffset(Document.ContentStart, start + 1);
+        if (start < end)
+        {
+            var endPointer = GetTextPointerAtOffset(startPointer, end - start);
+            return new TextRange(startPointer, endPointer);
+        }
+        return new TextRange(startPointer, startPointer);
+    }
+
+    private static TextPointer GetTextPointerAtOffset(TextPointer start, int offset)
+    {
+        var pointer = start;
+        int currentOffset = 0;
+        while (currentOffset < offset)
+        {
+            var next = pointer.GetNextInsertionPosition(LogicalDirection.Forward);
+            if (next is null)
+            {
+                break;
+            }
+            pointer = next;
+            currentOffset++;
+        }
+
+        return pointer;
     }
 
     #region CompletionWindow
@@ -472,12 +527,12 @@ public class CommandBox : RichTextBox
         var startOffset = commandCompletion.ReplacementIndex;
         var length = commandCompletion.ReplacementLength;
 
-        ChangeCommandBoxDocument(richTextBox =>
+        ChangeCommandBoxDocument(() =>
         {
-            var textRange = WpfUtils.GetRange(richTextBox, startOffset, startOffset + length);
+            var textRange = GetRange(startOffset, startOffset + length);
             textRange.Text = completionResult.CompletionText;
-            richTextBox.CaretPosition = textRange.End;
-            HighlightCommandBox(richTextBox);
+            CaretPosition = textRange.End;
+            HighlightCommandBox();
         });
     }
 

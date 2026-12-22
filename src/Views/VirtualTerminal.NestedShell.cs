@@ -131,7 +131,7 @@ public partial class VirtualTerminal
         if (_commandPrompt is null)
             return;
 
-        WriteCommandLine(_commandPrompt.Prompt.Text, WpfUtils.GetDocumentRange(_commandPrompt.CommandBox));
+        WriteCommandLine(_commandPrompt.Prompt.Text, _commandPrompt.CommandBox.GetDocumentRange());
 
         _commandPrompt.CommandBox.ClearCommandBox();
         DocumentRoot.Blocks.Remove(_commandPrompt.Block);

@@ -93,7 +93,7 @@ public partial class MainWindow : Window
 
         psExectionStopSource = new();
         VirtualTerminal.Init(psExectionStopSource.Token);
-        VirtualTerminal.WriteCommandLine(">", WpfUtils.GetDocumentRange(MainCommandBox));
+        VirtualTerminal.WriteCommandLine(">", MainCommandBox.GetDocumentRange());
 
         using (psExectionStopSource)
         {
