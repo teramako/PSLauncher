@@ -70,8 +70,6 @@ public partial class MainWindow : Window
         e.CanExecute = ExecutionStatus.IsRunning;
     }
 
-    public const string CommandPrefix = @"Start-Process";
-
     private CancellationTokenSource? psExectionStopSource;
 
     private async Task<bool> ExecuteScript(string script, CommandBox commandBox)
