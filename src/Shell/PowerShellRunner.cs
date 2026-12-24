@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Management.Automation;
 using System.Management.Automation.Runspaces;
 using System.Threading.Channels;
@@ -23,6 +22,9 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
         _shell = PowerShell.Create(runspace);
         _semaphore = runspace.GetSemaphore();
         RunspaceManager.RegisterShell(this, _shell);
+#if DEBUG
+        Debug.Print($"[PowerShellRunner][{_shell.Runspace.Name}]: New {_shell.InstanceId}");
+#endif
     }
 
     private readonly PowerShell _shell;
@@ -145,7 +147,8 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
 
 #if DEBUG
                 Debug.Print($"PowerShell Execution: {_shell.InvocationStateInfo.State}");
-                Debug.Print($"Exception: {_shell.InvocationStateInfo.Reason}");
+                if (_shell.InvocationStateInfo.Reason is not null)
+                    Debug.Print($"Exception: {_shell.InvocationStateInfo.Reason}");
 #endif
                 switch (_shell.InvocationStateInfo)
                 {
@@ -310,6 +313,9 @@ internal class PowerShellRunner : IAsyncDisposable, INotifyPropertyChanged
             if (_isDisposed)
                 return;
 
+#if DEBUG
+            Debug.Print($"[PowerShellRunner][{_shell.Runspace.Name}] DisposeAsync: {_shell.InstanceId}");
+#endif
             Clear();
             _shell.Dispose();
             _isDisposed = true;

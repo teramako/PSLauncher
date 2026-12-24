@@ -1,7 +1,6 @@
 using PSLauncher.Shell;
 using PSLauncher.Views;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Management.Automation;
 using System.Windows;
 using System.Windows.Controls;

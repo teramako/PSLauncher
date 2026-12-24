@@ -92,6 +92,9 @@ public partial class MainWindow : Window
         psExectionStopSource = new();
         VirtualTerminal.Init(psExectionStopSource.Token);
         VirtualTerminal.WriteCommandLine(">", commandBox.GetDocumentRange());
+#if DEBUG
+        Debug.Print($"[ExecutionScript] > {script}");
+#endif
 
         using (psExectionStopSource)
         {
@@ -144,6 +147,9 @@ public partial class MainWindow : Window
     {
         var cwd = RunspaceManager.MainRunspace.SessionStateProxy.Path.CurrentLocation.Path;
         PushLocation(cwd);
+#if DEBUG
+        Debug.Print($"[UpdateStatus] Location   : {cwd}");
+#endif
     }
 
     private void ExitApplication(object sender, ExecutedRoutedEventArgs e)
